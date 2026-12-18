@@ -1,0 +1,99 @@
+name: M1 CI Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Lint, Typecheck & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: gym_platform
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_super_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d gym_platform"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        command: redis-server --requirepass ci_redis_password
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="REDISCLI_AUTH=ci_redis_password redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://gym_app:ci_app_password@127.0.0.1:5432/gym_platform?schema=public
+      DIRECT_MIGRATION_URL: postgresql://gym_migrator:ci_migrator_password@127.0.0.1:5432/gym_platform?schema=public
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ci_redis_password
+      S3_ACCESS_KEY: ci_s3_access_key
+      S3_SECRET_KEY: ci_s3_secret_key
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 1. Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: 2. Formatting check
+        run: pnpm format:check
+
+      - name: 3. Prisma schema validation
+        run: pnpm --filter @gym/database prisma:validate
+
+      - name: 4. Build all packages and apps
+        run: pnpm build
+
+      - name: 5. ESLint
+        run: pnpm lint
+
+      - name: 6. TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: 7. Unit tests
+        run: pnpm test
+
+      - name: 8. Provision DB roles & run migration + RLS integration tests
+        run: |
+          PGPASSWORD=ci_super_password psql -h 127.0.0.1 -U postgres -d gym_platform -c "CREATE ROLE gym_migrator WITH LOGIN PASSWORD 'ci_migrator_password' NOSUPERUSER NOCREATEDB NOCREATEROLE;"
+          PGPASSWORD=ci_super_password psql -h 127.0.0.1 -U postgres -d gym_platform -c "CREATE ROLE gym_app WITH LOGIN PASSWORD 'ci_app_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;"
+          PGPASSWORD=ci_super_password psql -h 127.0.0.1 -U postgres -d gym_platform -c "GRANT USAGE, CREATE ON SCHEMA public TO gym_migrator; GRANT USAGE ON SCHEMA public TO gym_app;"
+          pnpm --filter @gym/database prisma:migrate:deploy
+          pnpm --filter @gym/database test:integration
+
+      - name: 9. Dependency security audit
+        run: pnpm audit --audit-level=high

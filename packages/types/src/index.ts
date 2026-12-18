@@ -1,0 +1,223 @@
+export type Locale = 'en' | 'te';
+
+export type ThemeMode = 'light' | 'dark';
+
+export type RoleCode = 'SUPER_ADMIN' | 'GYM_OWNER' | 'GYM_ADMIN' | 'TRAINER' | 'STAFF' | 'MEMBER';
+
+export type PermissionKey =
+  | 'member:read'
+  | 'member:read_assigned'
+  | 'member:read_self'
+  | 'member:write'
+  | 'member:write_self'
+  | 'member:suspend'
+  | 'membership:read'
+  | 'membership:read_self'
+  | 'membership:write'
+  | 'membership:freeze_approve'
+  | 'membership:freeze_request_self'
+  | 'attendance:read'
+  | 'attendance:read_self'
+  | 'attendance:checkin_assist'
+  | 'attendance:correct'
+  | 'workout:read'
+  | 'workout:read_self'
+  | 'workout:assign'
+  | 'nutrition:read'
+  | 'nutrition:read_self'
+  | 'nutrition:assign'
+  | 'diet_store:read'
+  | 'diet_store:purchase_self'
+  | 'trainer:read'
+  | 'trainer:assign'
+  | 'staff:read'
+  | 'staff:manage'
+  | 'payment:read_self'
+  | 'payment:submit_self'
+  | 'payment:verify'
+  | 'refund:request_self'
+  | 'refund:approve'
+  | 'refund:approve_exception'
+  | 'receipt:read'
+  | 'receipt:read_self'
+  | 'report:read_operational'
+  | 'report:read_financial'
+  | 'report:read_platform'
+  | 'gym:settings_write'
+  | 'gym:upi_config_write'
+  | 'branch:manage'
+  | 'rbac:role_read'
+  | 'rbac:role_assign'
+  | 'rbac:role_assign_platform'
+  | 'audit:read_gym'
+  | 'audit:read_platform'
+  | 'security:mfa_reset_staff'
+  | 'security:mfa_recovery_approve'
+  | 'security:account_status_manage';
+
+export const ROLE_PERMISSION_MATRIX: Record<RoleCode, readonly PermissionKey[]> = {
+  SUPER_ADMIN: [
+    'report:read_platform',
+    'audit:read_platform',
+    'rbac:role_read',
+    'rbac:role_assign_platform',
+    'security:mfa_recovery_approve',
+    'security:account_status_manage',
+    'security:mfa_reset_staff',
+  ],
+  GYM_OWNER: [
+    'member:read',
+    'member:write',
+    'member:suspend',
+    'membership:read',
+    'membership:write',
+    'membership:freeze_approve',
+    'attendance:read',
+    'attendance:checkin_assist',
+    'attendance:correct',
+    'workout:read',
+    'workout:assign',
+    'nutrition:read',
+    'nutrition:assign',
+    'diet_store:read',
+    'trainer:read',
+    'trainer:assign',
+    'staff:read',
+    'staff:manage',
+    'payment:verify',
+    'refund:approve',
+    'refund:approve_exception',
+    'receipt:read',
+    'report:read_operational',
+    'report:read_financial',
+    'gym:settings_write',
+    'gym:upi_config_write',
+    'branch:manage',
+    'rbac:role_read',
+    'rbac:role_assign',
+    'audit:read_gym',
+    'security:mfa_reset_staff',
+    'security:account_status_manage',
+  ],
+  GYM_ADMIN: [
+    'member:read',
+    'member:write',
+    'membership:read',
+    'membership:write',
+    'membership:freeze_approve',
+    'attendance:read',
+    'attendance:checkin_assist',
+    'attendance:correct',
+    'workout:read',
+    'nutrition:read',
+    'diet_store:read',
+    'trainer:read',
+    'trainer:assign',
+    'staff:read',
+    'payment:verify',
+    'refund:approve',
+    'receipt:read',
+    'report:read_operational',
+    'audit:read_gym',
+  ],
+  TRAINER: [
+    'member:read_assigned',
+    'attendance:read',
+    'workout:read',
+    'workout:assign',
+    'nutrition:read',
+    'nutrition:assign',
+  ],
+  STAFF: [
+    'member:read',
+    'membership:read',
+    'membership:write',
+    'attendance:read',
+    'attendance:checkin_assist',
+    'trainer:read',
+  ],
+  MEMBER: [
+    'member:read_self',
+    'member:write_self',
+    'membership:read_self',
+    'membership:freeze_request_self',
+    'attendance:read_self',
+    'workout:read_self',
+    'nutrition:read_self',
+    'diet_store:read',
+    'diet_store:purchase_self',
+    'payment:read_self',
+    'payment:submit_self',
+    'refund:request_self',
+    'receipt:read_self',
+  ],
+};
+
+export type AuthLevel = 'FULL' | 'MFA_PENDING' | 'MFA_ENROLLMENT_REQUIRED';
+
+export type OtpTemplatePurpose = 'MEMBER_LOGIN' | 'PHONE_CHANGE' | 'ACCOUNT_RECOVERY';
+
+export type OtpErrorCategory =
+  | 'PROVIDER_TIMEOUT'
+  | 'PROVIDER_UNAVAILABLE'
+  | 'INVALID_RECIPIENT'
+  | 'RATE_LIMITED_BY_VENDOR'
+  | 'CONFIGURATION_ERROR';
+
+/**
+ * Strictly two workout modes in initial product scope.
+ */
+export type WorkoutMode = 'STRENGTH' | 'RECOVERY';
+
+export interface TenantContext {
+  gymId: string;
+  branchId?: string;
+}
+
+export interface AuthenticatedPrincipal {
+  userId: string;
+  gymId: string;
+  branchId?: string;
+  roles: RoleCode[];
+  authLevel?: AuthLevel;
+  sid?: string;
+  jti?: string;
+  ver?: number;
+}
+
+export interface SessionSummary {
+  id: string;
+  deviceInfo: string | null;
+  authLevel: AuthLevel;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
+export interface ApiMeta {
+  page?: number;
+  limit?: number;
+  total?: number;
+  requestId?: string;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  meta?: ApiMeta;
+}
+
+export interface ApiErrorResponse {
+  statusCode: number;
+  errorCode: string;
+  message: string;
+  details?: unknown;
+  requestId: string;
+}
+
+export interface HealthStatus {
+  status: 'ok' | 'degraded' | 'error';
+  service: string;
+  timestamp: string;
+  checks?: Record<string, { status: 'up' | 'down'; latencyMs?: number }>;
+}

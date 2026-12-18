@@ -1,0 +1,806 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_MIGRATION_URL")
+}
+
+// ============================================================================
+// Enums (M2-A Domain Foundation)
+// ============================================================================
+
+enum RoleCode {
+  SUPER_ADMIN
+  GYM_OWNER
+  GYM_ADMIN
+  TRAINER
+  STAFF
+  MEMBER
+}
+
+enum MemberAccountStatus {
+  LEAD
+  REGISTERED
+  ONBOARDING
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum PlanDurationType {
+  CALENDAR_MONTHS
+  FIXED_DAYS
+}
+
+enum MembershipSubscriptionStatus {
+  PENDING_PAYMENT
+  UPCOMING
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  CANCELLED
+  SUSPENDED
+  REFUNDED
+}
+
+enum PaymentMethodType {
+  MANUAL_UPI
+  RAZORPAY
+  CASHFREE
+  CASH
+  OTHER_APPROVED_OFFLINE_METHODS
+}
+
+enum PaymentOrderType {
+  NEW_PURCHASE
+  RENEWAL
+  UPGRADE
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum ManualUpiSubmissionStatus {
+  INITIATED
+  SUBMITTED
+  PENDING_VERIFICATION
+  PARTIAL_PAYMENT_REVIEW
+  EXCESS_PAYMENT_REVIEW
+  NEEDS_INFORMATION
+  FLAGGED
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentTransactionStatus {
+  INITIATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  DISPUTED
+}
+
+enum RefundStatus {
+  REQUESTED
+  UNDER_REVIEW
+  APPROVED
+  INITIATED
+  PROCESSING
+  REFUNDED
+  PARTIALLY_REFUNDED
+  REJECTED
+  FAILED
+  CANCELLED
+}
+
+enum GstRegistrationStatus {
+  UNREGISTERED
+  REGISTERED
+}
+
+enum AuthLevel {
+  FULL
+  MFA_PENDING
+  MFA_ENROLLMENT_REQUIRED
+}
+
+enum OwnerMfaRecoveryStatus {
+  PENDING_VERIFICATION
+  APPROVED_WAITING
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  REJECTED
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  QUEUED
+  SENT
+  FAILED
+  UNAVAILABLE
+}
+
+// ============================================================================
+// Root Tenancy & M1 Baseline
+// ============================================================================
+
+/// Root tenant registry (intentionally outside app.current_gym_id RLS for pre-auth tenant lookup)
+model Gym {
+  id                     String                @id @db.Uuid
+  name                   String                @db.VarChar(150)
+  slug                   String                @unique @db.VarChar(100)
+  defaultLocale          String                @default("en") @map("default_locale") @db.VarChar(5)
+  timezone               String                @default("Asia/Kolkata") @db.VarChar(64)
+  currency               String                @default("INR") @db.VarChar(3)
+  gstRegistrationStatus  GstRegistrationStatus @default(UNREGISTERED) @map("gst_registration_status")
+  gstin                  String?               @db.VarChar(20)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branches               Branch[]
+  users                  User[]
+  userRoles              UserRole[]
+  refreshTokens          RefreshToken[]
+  userMfaSecrets         UserMfaSecret[]
+  memberProfiles         MemberProfile[]
+  memberConsents         MemberConsent[]
+  trainerProfiles        TrainerProfile[]
+  trainerAssignments     TrainerAssignment[]
+  membershipPlans        MembershipPlan[]
+  subscriptions          MembershipSubscription[]
+  membershipHistories    MembershipHistory[]
+  upiConfigs             GymUpiConfig[]
+  paymentOrders          PaymentOrder[]
+  manualUpiSubmissions   ManualUpiSubmission[]
+  paymentTransactions    PaymentTransaction[]
+  refundRecords           RefundRecord[]
+  receipts                Receipt[]
+  webhookEvents           PaymentWebhookEvent[]
+  ownerMfaRecoveryReqs    OwnerMfaRecoveryRequest[]
+  probes                  TenantIsolationProbe[]
+  auditLogs               AuditLog[]
+
+  @@map("gyms")
+}
+
+model Branch {
+  id        String   @id @db.Uuid
+  gymId     String   @map("gym_id") @db.Uuid
+  name      String   @db.VarChar(150)
+  address   String?  @db.Text
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym             Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  memberProfiles  MemberProfile[]
+  trainerProfiles TrainerProfile[]
+  membershipPlans MembershipPlan[]
+  upiConfigs      GymUpiConfig[]
+
+  @@unique([gymId, id])
+  @@index([gymId, isActive])
+  @@map("branches")
+}
+
+/// Minimal tenant-scoped table to prove PostgreSQL RLS isolation in M1-D
+model TenantIsolationProbe {
+  id        String   @id @db.Uuid
+  gymId     String   @map("gym_id") @db.Uuid
+  label     String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@index([gymId, createdAt(sort: Desc)])
+  @@map("tenant_isolation_probes")
+}
+
+/// Immutable append-only audit log baseline
+model AuditLog {
+  id          String   @id @db.Uuid
+  gymId       String   @map("gym_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String   @db.VarChar(120)
+  targetType  String?  @map("target_type") @db.VarChar(80)
+  targetId    String?  @map("target_id") @db.Uuid
+  metadata    Json?    @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@index([gymId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// Identity, RBAC & MFA (M2-A Schema Foundation)
+// ============================================================================
+
+model User {
+  id                  String    @id @db.Uuid
+  gymId               String    @map("gym_id") @db.Uuid
+  phone               String    @db.VarChar(20)
+  phoneVerifiedAt     DateTime? @map("phone_verified_at") @db.Timestamptz(6)
+  email               String?   @db.VarChar(255)
+  emailVerifiedAt     DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  passwordHash        String?   @map("password_hash") @db.Text
+  preferredLocale     String    @default("en") @map("preferred_locale") @db.VarChar(5)
+  isActive            Boolean   @default(true) @map("is_active")
+  mfaRequired         Boolean   @default(false) @map("mfa_required")
+  mfaEnabled          Boolean   @default(false) @map("mfa_enabled")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(6)
+  suspendedAt         DateTime? @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason    String?   @map("suspension_reason") @db.Text
+  tokenEpoch          Int       @default(1) @map("token_epoch")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  gym            Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  userRoles                UserRole[]
+  refreshTokens            RefreshToken[]
+  mfaSecret                UserMfaSecret?
+  ownerMfaRecoveryRequests OwnerMfaRecoveryRequest[]
+  memberProfile            MemberProfile?
+  trainerProfile TrainerProfile?
+
+  @@unique([gymId, id])
+  @@unique([gymId, phone])
+  @@unique([gymId, email])
+  @@index([gymId, isActive])
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @db.Uuid
+  code        RoleCode         @unique
+  name        String           @db.VarChar(80)
+  permissions RolePermission[]
+  userRoles   UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @db.Uuid
+  key         String           @unique @db.VarChar(120)
+  description String?          @db.VarChar(255)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id               String    @id @db.Uuid
+  gymId            String    @map("gym_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  roleId           String    @map("role_id") @db.Uuid
+  assignedByUserId String?   @map("assigned_by_user_id") @db.Uuid
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedByUserId  String?   @map("revoked_by_user_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym  Gym  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [gymId, userId], references: [gymId, id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([gymId, userId, roleId])
+  @@index([gymId, userId, revokedAt])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id                String    @id @db.Uuid
+  gymId             String    @map("gym_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash") @db.VarChar(128)
+  familyId          String    @map("family_id") @db.Uuid
+  authLevel         AuthLevel @default(FULL) @map("auth_level")
+  deviceInfo        String?   @map("device_info") @db.VarChar(255)
+  ipHash            String?   @map("ip_hash") @db.VarChar(64)
+  usedAt            DateTime? @map("used_at") @db.Timestamptz(6)
+  lastUsedAt        DateTime? @map("last_used_at") @db.Timestamptz(6)
+  replacedByTokenId String?   @map("replaced_by_token_id") @db.Uuid
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revocationReason  String?   @map("revocation_reason") @db.VarChar(64)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym        Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [gymId, userId], references: [gymId, id], onDelete: Cascade)
+  replacedBy RefreshToken?  @relation("RefreshTokenRotation", fields: [gymId, replacedByTokenId], references: [gymId, id], onDelete: NoAction)
+  replaces   RefreshToken[] @relation("RefreshTokenRotation")
+
+  @@unique([gymId, id])
+  @@index([gymId, userId, revokedAt])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model UserMfaSecret {
+  id                   String    @id @db.Uuid
+  gymId                String    @map("gym_id") @db.Uuid
+  userId               String    @unique @map("user_id") @db.Uuid
+  encryptedSecret      String    @map("encrypted_secret") @db.Text
+  keyVersion           Int       @default(1) @map("key_version")
+  recoveryCodeHashes   String[]  @map("recovery_code_hashes")
+  enrolledAt           DateTime? @map("enrolled_at") @db.Timestamptz(6)
+  enrollmentDeadlineAt DateTime? @map("enrollment_deadline_at") @db.Timestamptz(6)
+  lastVerifiedStep     Int?      @map("last_verified_step")
+  failedAttempts       Int       @default(0) @map("failed_attempts")
+  lockedUntil          DateTime? @map("locked_until") @db.Timestamptz(6)
+  resetCount           Int       @default(0) @map("reset_count")
+  lastResetAt          DateTime? @map("last_reset_at") @db.Timestamptz(6)
+  lastResetByUserId    String?   @map("last_reset_by_user_id") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym  Gym  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [gymId, userId], references: [gymId, id], onDelete: Cascade)
+
+  @@unique([gymId, userId])
+  @@index([gymId, userId])
+  @@map("user_mfa_secrets")
+}
+
+model OwnerMfaRecoveryRequest {
+  id                   String                 @id @db.Uuid
+  gymId                String                 @map("gym_id") @db.Uuid
+  ownerUserId          String                 @map("owner_user_id") @db.Uuid
+  initiatedByUserId    String?                @map("initiated_by_user_id") @db.Uuid
+  firstApproverUserId  String?                @map("first_approver_user_id") @db.Uuid
+  secondApproverUserId String?                @map("second_approver_user_id") @db.Uuid
+  isAnomalous          Boolean                @default(false) @map("is_anomalous")
+  requiresDualApproval Boolean                @default(false) @map("requires_dual_approval")
+  kycReference         String?                @map("kyc_reference") @db.VarChar(255)
+  approvalTokenHash    String?                @unique @map("approval_token_hash") @db.VarChar(128)
+  status               OwnerMfaRecoveryStatus @default(PENDING_VERIFICATION)
+  failedRedeemAttempts Int                    @default(0) @map("failed_redeem_attempts")
+  eligibleAt           DateTime?              @map("eligible_at") @db.Timestamptz(6)
+  expiresAt            DateTime               @map("expires_at") @db.Timestamptz(6)
+  approvedAt           DateTime?              @map("approved_at") @db.Timestamptz(6)
+  consumedAt           DateTime?              @map("consumed_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?              @map("cancelled_at") @db.Timestamptz(6)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym       Gym  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  ownerUser User @relation(fields: [gymId, ownerUserId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, ownerUserId, status])
+  @@index([gymId, ownerUserId, createdAt(sort: Desc)])
+  @@map("owner_mfa_recovery_requests")
+}
+
+model SecurityNotificationOutbox {
+  id             String                     @id @db.Uuid
+  gymId          String                     @map("gym_id") @db.Uuid
+  userId         String                     @map("user_id") @db.Uuid
+  eventType      String                     @map("event_type") @db.VarChar(80)
+  channel        String                     @db.VarChar(16)
+  destination    String                     @db.VarChar(255)
+  idempotencyKey String                     @map("idempotency_key") @db.VarChar(128)
+  payload        Json                       @default("{}")
+  status         NotificationDeliveryStatus @default(PENDING)
+  attempts       Int                        @default(0)
+  lastError      String?                    @map("last_error") @db.Text
+  nextRetryAt    DateTime?                  @map("next_retry_at") @db.Timestamptz(6)
+  sentAt         DateTime?                  @map("sent_at") @db.Timestamptz(6)
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId, userId, createdAt(sort: Desc)])
+  @@index([status, nextRetryAt])
+  @@map("security_notification_outbox")
+}
+
+model RedisSyncOutbox {
+  id             String    @id @db.Uuid
+  gymId          String    @map("gym_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  targetEpoch    Int       @map("target_epoch")
+  familyIds      String[]  @map("family_ids")
+  idempotencyKey String    @map("idempotency_key") @db.VarChar(128)
+  status         String    @default("PENDING") @db.VarChar(24)
+  attempts       Int       @default(0)
+  lastError      String?   @map("last_error") @db.Text
+  reconciledAt   DateTime? @map("reconciled_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId, status, createdAt])
+  @@map("redis_sync_outbox")
+}
+
+// ============================================================================
+// Member Lifecycle & Trainer Scope
+// ============================================================================
+
+model MemberProfile {
+  id                    String              @id @db.Uuid
+  gymId                 String              @map("gym_id") @db.Uuid
+  branchId              String?             @map("branch_id") @db.Uuid
+  userId                String              @unique @map("user_id") @db.Uuid
+  memberCode            String              @map("member_code") @db.VarChar(40)
+  fullName              String              @map("full_name") @db.VarChar(150)
+  status                MemberAccountStatus @default(REGISTERED)
+  dob                   DateTime?           @db.Date
+  gender                String?             @db.VarChar(24)
+  heightCm              Decimal?            @map("height_cm") @db.Decimal(5, 2)
+  emergencyContactName  String?             @map("emergency_contact_name") @db.VarChar(150)
+  emergencyContactPhone String?             @map("emergency_contact_phone") @db.VarChar(20)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?           @map("deleted_at") @db.Timestamptz(6)
+
+  gym                  Gym                      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  branch               Branch?                  @relation(fields: [gymId, branchId], references: [gymId, id], onDelete: NoAction)
+  user                 User                     @relation(fields: [gymId, userId], references: [gymId, id], onDelete: Cascade)
+  consents             MemberConsent[]
+  trainerAssignments   TrainerAssignment[]
+  subscriptions        MembershipSubscription[]
+  paymentOrders        PaymentOrder[]
+  manualUpiSubmissions ManualUpiSubmission[]
+  receipts             Receipt[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, userId])
+  @@unique([gymId, memberCode])
+  @@index([gymId, status])
+  @@map("member_profiles")
+}
+
+model MemberConsent {
+  id          String   @id @db.Uuid
+  gymId       String   @map("gym_id") @db.Uuid
+  memberId    String   @map("member_id") @db.Uuid
+  consentType String   @map("consent_type") @db.VarChar(80)
+  version     String   @db.VarChar(32)
+  ipAddress   String?  @map("ip_address") @db.VarChar(64)
+  acceptedAt  DateTime @default(now()) @map("accepted_at") @db.Timestamptz(6)
+
+  gym    Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member MemberProfile @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, memberId, consentType])
+  @@map("member_consents")
+}
+
+model TrainerProfile {
+  id                 String    @id @db.Uuid
+  gymId              String    @map("gym_id") @db.Uuid
+  branchId           String?   @map("branch_id") @db.Uuid
+  userId             String    @unique @map("user_id") @db.Uuid
+  fullName           String    @map("full_name") @db.VarChar(150)
+  specializations    String[]
+  isAcceptingClients Boolean   @default(true) @map("is_accepting_clients")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  gym         Gym                 @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  branch      Branch?             @relation(fields: [gymId, branchId], references: [gymId, id], onDelete: NoAction)
+  user        User                @relation(fields: [gymId, userId], references: [gymId, id], onDelete: Cascade)
+  assignments TrainerAssignment[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, userId])
+  @@index([gymId, isAcceptingClients])
+  @@map("trainer_profiles")
+}
+
+model TrainerAssignment {
+  id           String    @id @db.Uuid
+  gymId        String    @map("gym_id") @db.Uuid
+  trainerId    String    @map("trainer_id") @db.Uuid
+  memberId     String    @map("member_id") @db.Uuid
+  isActive     Boolean   @default(true) @map("is_active")
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  unassignedAt DateTime? @map("unassigned_at") @db.Timestamptz(6)
+
+  gym     Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  trainer TrainerProfile @relation(fields: [gymId, trainerId], references: [gymId, id], onDelete: Cascade)
+  member  MemberProfile  @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, trainerId, isActive])
+  @@index([gymId, memberId, isActive])
+  @@map("trainer_assignments")
+}
+
+// ============================================================================
+// Membership Plans, Subscriptions & History (DEC-M2-06, DEC-M2-07)
+// ============================================================================
+
+model MembershipPlan {
+  id              String           @id @db.Uuid
+  gymId           String           @map("gym_id") @db.Uuid
+  branchId        String?          @map("branch_id") @db.Uuid
+  nameEn          String           @map("name_en") @db.VarChar(150)
+  nameTe          String           @map("name_te") @db.VarChar(150)
+  descriptionEn   String?          @map("description_en") @db.Text
+  descriptionTe   String?          @map("description_te") @db.Text
+  benefitsJson    Json?            @map("benefits_json") @db.JsonB
+  durationType    PlanDurationType @map("duration_type")
+  durationValue   Int              @map("duration_value")
+  pricePaise      BigInt           @map("price_paise")
+  promoPricePaise BigInt?          @map("promo_price_paise")
+  effectiveFrom   DateTime?        @map("effective_from") @db.Timestamptz(6)
+  effectiveUntil  DateTime?        @map("effective_until") @db.Timestamptz(6)
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  gym           Gym                      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  branch        Branch?                  @relation(fields: [gymId, branchId], references: [gymId, id], onDelete: NoAction)
+  subscriptions MembershipSubscription[]
+  paymentOrders PaymentOrder[]
+
+  @@unique([gymId, id])
+  @@index([gymId, isActive, effectiveFrom])
+  @@map("membership_plans")
+}
+
+model MembershipSubscription {
+  id                       String                       @id @db.Uuid
+  gymId                    String                       @map("gym_id") @db.Uuid
+  memberId                 String                       @map("member_id") @db.Uuid
+  planId                   String                       @map("plan_id") @db.Uuid
+  status                   MembershipSubscriptionStatus @default(PENDING_PAYMENT)
+  startsAt                 DateTime                     @map("starts_at") @db.Timestamptz(6)
+  endsAtExclusive          DateTime                     @map("ends_at_exclusive") @db.Timestamptz(6)
+  netPaidPaise             BigInt                       @default(0) @map("net_paid_paise")
+  renewedFromSubscriptionId String?                     @map("renewed_from_subscription_id") @db.Uuid
+  createdAt                DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym           Gym                      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member        MemberProfile            @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  plan          MembershipPlan           @relation(fields: [gymId, planId], references: [gymId, id], onDelete: Restrict)
+  renewedFrom   MembershipSubscription?  @relation("RenewalChain", fields: [gymId, renewedFromSubscriptionId], references: [gymId, id], onDelete: NoAction)
+  renewedTo     MembershipSubscription[] @relation("RenewalChain")
+  history       MembershipHistory[]
+  paymentOrders PaymentOrder[]
+
+  @@unique([gymId, id])
+  @@index([gymId, memberId, status])
+  @@index([gymId, endsAtExclusive])
+  @@map("membership_subscriptions")
+}
+
+model MembershipHistory {
+  id             String                        @id @db.Uuid
+  gymId          String                        @map("gym_id") @db.Uuid
+  subscriptionId String                        @map("subscription_id") @db.Uuid
+  actorUserId    String?                       @map("actor_user_id") @db.Uuid
+  eventType      String                        @map("event_type") @db.VarChar(80)
+  fromStatus     MembershipSubscriptionStatus? @map("from_status")
+  toStatus       MembershipSubscriptionStatus? @map("to_status")
+  oldPlanId      String?                       @map("old_plan_id") @db.Uuid
+  newPlanId      String?                       @map("new_plan_id") @db.Uuid
+  reason         String?                       @db.Text
+  metadata       Json?                         @db.JsonB
+  createdAt      DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym          Gym                    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  subscription MembershipSubscription @relation(fields: [gymId, subscriptionId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, subscriptionId, createdAt(sort: Desc)])
+  @@map("membership_history")
+}
+
+// ============================================================================
+// Payments, Manual UPI, Refunds & Ordinary Receipts (DEC-M2-04, 05, 09)
+// ============================================================================
+
+model GymUpiConfig {
+  id                  String    @id @db.Uuid
+  gymId               String    @map("gym_id") @db.Uuid
+  branchId            String?   @map("branch_id") @db.Uuid
+  businessDisplayName String    @map("business_display_name") @db.VarChar(150)
+  upiVpa              String    @map("upi_vpa") @db.VarChar(120)
+  qrMediaObjectKey    String    @map("qr_media_object_key") @db.VarChar(255)
+  whatsappNumber      String    @map("whatsapp_number") @db.VarChar(20)
+  isActive            Boolean   @default(true) @map("is_active")
+  effectiveFrom       DateTime  @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveUntil      DateTime? @map("effective_until") @db.Timestamptz(6)
+  createdByUserId     String    @map("created_by_user_id") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym         Gym                   @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  branch      Branch?               @relation(fields: [gymId, branchId], references: [gymId, id], onDelete: NoAction)
+  submissions ManualUpiSubmission[]
+
+  @@unique([gymId, id])
+  @@index([gymId, isActive, effectiveFrom(sort: Desc)])
+  @@map("gym_upi_configs")
+}
+
+model PaymentOrder {
+  id                    String             @id @db.Uuid
+  gymId                 String             @map("gym_id") @db.Uuid
+  memberId              String             @map("member_id") @db.Uuid
+  planId                String             @map("plan_id") @db.Uuid
+  subscriptionId        String?            @map("subscription_id") @db.Uuid
+  orderType             PaymentOrderType   @default(NEW_PURCHASE) @map("order_type")
+  status                PaymentOrderStatus @default(CREATED)
+  payableAmountPaise    BigInt             @map("payable_amount_paise")
+  verifiedAmountPaise   BigInt             @default(0) @map("verified_amount_paise")
+  remainingDuePaise     BigInt             @map("remaining_due_paise")
+  excessAmountPaise     BigInt             @default(0) @map("excess_amount_paise")
+  refundedAmountPaise   BigInt             @default(0) @map("refunded_amount_paise")
+  adjustedAmountPaise   BigInt             @default(0) @map("adjusted_amount_paise")
+  unusedCreditPaise     BigInt             @default(0) @map("unused_credit_paise")
+  idempotencyKey        String             @map("idempotency_key") @db.VarChar(128)
+  expiresAt             DateTime?          @map("expires_at") @db.Timestamptz(6)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym                  Gym                     @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member               MemberProfile           @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  plan                 MembershipPlan          @relation(fields: [gymId, planId], references: [gymId, id], onDelete: Restrict)
+  subscription         MembershipSubscription? @relation(fields: [gymId, subscriptionId], references: [gymId, id], onDelete: NoAction)
+  manualUpiSubmissions ManualUpiSubmission[]
+  transactions         PaymentTransaction[]
+  webhookEvents        PaymentWebhookEvent[]
+  receipts             Receipt[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId, memberId, status])
+  @@index([gymId, status, createdAt(sort: Desc)])
+  @@map("payment_orders")
+}
+
+model ManualUpiSubmission {
+  id                        String                    @id @db.Uuid
+  gymId                     String                    @map("gym_id") @db.Uuid
+  memberId                  String                    @map("member_id") @db.Uuid
+  orderId                   String                    @map("order_id") @db.Uuid
+  upiConfigId               String                    @map("upi_config_id") @db.Uuid
+  submissionCode            String                    @map("submission_code") @db.VarChar(40)
+  payableAmountPaise        BigInt                    @map("payable_amount_paise")
+  submittedAmountPaise      BigInt                    @map("submitted_amount_paise")
+  verifiedAmountPaise       BigInt                    @default(0) @map("verified_amount_paise")
+  utrReference              String                    @map("utr_reference") @db.VarChar(64)
+  paidAt                    DateTime                  @map("paid_at") @db.Timestamptz(6)
+  screenshotObjectKey       String?                   @map("screenshot_object_key") @db.VarChar(255)
+  screenshotSha256          String?                   @map("screenshot_sha256") @db.VarChar(64)
+  whatsappSharedAt          DateTime?                 @map("whatsapp_shared_at") @db.Timestamptz(6)
+  status                    ManualUpiSubmissionStatus @default(INITIATED)
+  resolutionType            String?                   @map("resolution_type") @db.VarChar(48)
+  memberConsentRecordedAt   DateTime?                 @map("member_consent_recorded_at") @db.Timestamptz(6)
+  reviewedByUserId          String?                   @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt                DateTime?                 @map("reviewed_at") @db.Timestamptz(6)
+  rejectionReason           String?                   @map("rejection_reason") @db.Text
+  createdAt                 DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym       Gym          @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member    MemberProfile @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  order     PaymentOrder @relation(fields: [gymId, orderId], references: [gymId, id], onDelete: Cascade)
+  upiConfig GymUpiConfig @relation(fields: [gymId, upiConfigId], references: [gymId, id], onDelete: Restrict)
+
+  @@unique([gymId, submissionCode])
+  @@index([gymId, orderId, status])
+  @@index([gymId, status, createdAt(sort: Desc)])
+  @@map("manual_upi_submissions")
+}
+
+model PaymentTransaction {
+  id                String                   @id @db.Uuid
+  gymId             String                   @map("gym_id") @db.Uuid
+  orderId           String                   @map("order_id") @db.Uuid
+  provider          PaymentMethodType
+  providerOrderId   String?                  @map("provider_order_id") @db.VarChar(128)
+  externalReference String                   @map("external_reference") @db.VarChar(128)
+  amountPaise       BigInt                   @map("amount_paise")
+  status            PaymentTransactionStatus @default(INITIATED)
+  verifiedByUserId  String?                  @map("verified_by_user_id") @db.Uuid
+  verifiedAt        DateTime?                @map("verified_at") @db.Timestamptz(6)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym           Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  order         PaymentOrder   @relation(fields: [gymId, orderId], references: [gymId, id], onDelete: Cascade)
+  refundRecords RefundRecord[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, provider, externalReference])
+  @@index([gymId, orderId])
+  @@map("payment_transactions")
+}
+
+model PaymentWebhookEvent {
+  id              String            @id @db.Uuid
+  gymId           String?           @map("gym_id") @db.Uuid
+  orderId         String?           @map("order_id") @db.Uuid
+  provider        PaymentMethodType
+  providerEventId String            @map("provider_event_id") @db.VarChar(128)
+  eventType       String            @map("event_type") @db.VarChar(80)
+  payloadJson     Json              @map("payload_json") @db.JsonB
+  processedAt     DateTime?         @map("processed_at") @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym   Gym?          @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  order PaymentOrder? @relation(fields: [gymId, orderId], references: [gymId, id], onDelete: Restrict)
+
+  @@unique([provider, providerEventId])
+  @@index([gymId, orderId])
+  @@map("payment_webhook_events")
+}
+
+model RefundRecord {
+  id                   String       @id @db.Uuid
+  gymId                String       @map("gym_id") @db.Uuid
+  transactionId        String       @map("transaction_id") @db.Uuid
+  amountPaise          BigInt       @map("amount_paise")
+  status               RefundStatus @default(REQUESTED)
+  reason               String       @db.Text
+  idempotencyKey       String       @map("idempotency_key") @db.VarChar(128)
+  providerRefundId     String?      @map("provider_refund_id") @db.VarChar(128)
+  payoutUtr            String?      @map("payout_utr") @db.VarChar(64)
+  requestedByUserId    String       @map("requested_by_user_id") @db.Uuid
+  approvedByUserId     String?      @map("approved_by_user_id") @db.Uuid
+  approvedAt           DateTime?    @map("approved_at") @db.Timestamptz(6)
+  settledAt            DateTime?    @map("settled_at") @db.Timestamptz(6)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym         Gym                @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  transaction PaymentTransaction @relation(fields: [gymId, transactionId], references: [gymId, id], onDelete: Cascade)
+
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId, transactionId, status])
+  @@map("refund_records")
+}
+
+/// Ordinary commercial payment receipt (DEC-M2-04: GST disabled; dormant GST fields preserved)
+model Receipt {
+  id                    String                @id @db.Uuid
+  gymId                 String                @map("gym_id") @db.Uuid
+  memberId              String                @map("member_id") @db.Uuid
+  orderId               String                @map("order_id") @db.Uuid
+  receiptNumber         String                @map("receipt_number") @db.VarChar(64)
+  amountReceivedPaise   BigInt                @map("amount_received_paise")
+  paymentMethod         PaymentMethodType     @map("payment_method")
+  paymentReference      String                @map("payment_reference") @db.VarChar(128)
+  gstRegistrationStatus GstRegistrationStatus @default(UNREGISTERED) @map("gst_registration_status")
+  gstin                 String?               @db.VarChar(20)
+  taxPaise              BigInt                @default(0) @map("tax_paise")
+  issuedAt              DateTime              @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  gym    Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member MemberProfile @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  order  PaymentOrder  @relation(fields: [gymId, orderId], references: [gymId, id], onDelete: Cascade)
+
+  @@unique([gymId, receiptNumber])
+  @@index([gymId, memberId, issuedAt(sort: Desc)])
+  @@map("receipts")
+}

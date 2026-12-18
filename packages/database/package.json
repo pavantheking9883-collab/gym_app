@@ -1,0 +1,24 @@
+{
+  "name": "@gym/database",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src/index.spec.ts",
+    "test:integration": "vitest run src/rls-isolation.integration.spec.ts src/m2a-schema-rls.integration.spec.ts src/m2b1-auth-foundation.integration.spec.ts",
+    "prisma:validate": "prisma validate",
+    "prisma:migrate:deploy": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@gym/types": "workspace:*",
+    "@prisma/client": "^6.5.0"
+  },
+  "devDependencies": {
+    "@gym/config": "workspace:*",
+    "prisma": "^6.5.0"
+  }
+}

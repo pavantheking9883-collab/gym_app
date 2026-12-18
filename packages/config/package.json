@@ -1,0 +1,17 @@
+{
+  "name": "@gym/config",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./eslint.base.mjs",
+  "files": [
+    "eslint.base.mjs",
+    "tsconfig.nestjs.json",
+    "tsconfig.nextjs.json"
+  ],
+  "scripts": {
+    "build": "echo \"@gym/config ready\"",
+    "lint": "echo \"@gym/config linted\"",
+    "typecheck": "echo \"@gym/config typechecked\"",
+    "test": "echo \"no tests in @gym/config\""
+  }
+}
