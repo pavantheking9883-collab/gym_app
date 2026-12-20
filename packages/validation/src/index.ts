@@ -172,3 +172,320 @@ export const revokeRoleSchema = z
     reason: z.string().trim().min(3).max(500),
   })
   .strict();
+
+export function parseIsoDateOnly(
+  value: string,
+): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+export function getCalendarDatePartsInTimeZone(
+  date: Date,
+  timeZone = 'Asia/Kolkata',
+): { year: number; month: number; day: number } {
+  const formatted = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+  const parsed = parseIsoDateOnly(formatted);
+  if (!parsed) {
+    throw new Error(`Unable to format date in timezone ${timeZone}`);
+  }
+  return parsed;
+}
+
+export function calculateAgeYearsInKolkata(dobIso: string, now: Date = new Date()): number | null {
+  const dob = parseIsoDateOnly(dobIso);
+  if (!dob) return null;
+  const today = getCalendarDatePartsInTimeZone(now, 'Asia/Kolkata');
+  let age = today.year - dob.year;
+  if (today.month < dob.month || (today.month === dob.month && today.day < dob.day)) {
+    age -= 1;
+  }
+  return age;
+}
+
+export const isoDateOnlySchema = z
+  .string()
+  .trim()
+  .refine((val) => parseIsoDateOnly(val) !== null, {
+    message: 'Date must be a valid calendar date in YYYY-MM-DD format',
+  });
+
+export const memberOnboardingSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(150),
+    dob: isoDateOnlySchema,
+    gender: z.string().trim().min(1).max(24).optional(),
+    heightCm: z.number().min(50).max(260).optional(),
+    emergencyContactName: z.string().trim().min(2).max(150).optional(),
+    emergencyContactPhone: phoneE164Schema.optional(),
+    branchId: uuidSchema.optional(),
+  })
+  .strict();
+
+export const memberSelfProfileUpdateSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(150).optional(),
+    dob: isoDateOnlySchema.optional(),
+    gender: z.string().trim().min(1).max(24).nullable().optional(),
+    heightCm: z.number().min(50).max(260).nullable().optional(),
+    emergencyContactName: z.string().trim().min(2).max(150).nullable().optional(),
+    emergencyContactPhone: phoneE164Schema.nullable().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one editable profile field must be provided',
+  });
+
+export const memberAccountStatusSchema = z.enum([
+  'LEAD',
+  'REGISTERED',
+  'ONBOARDING',
+  'ACTIVE',
+  'INACTIVE',
+  'SUSPENDED',
+]);
+
+export const adminMemberInitialStatusSchema = z.enum(['LEAD', 'REGISTERED', 'ONBOARDING']);
+
+export const adminMemberListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    search: z.string().trim().max(100).optional(),
+    status: memberAccountStatusSchema.optional(),
+    branchId: uuidSchema.optional(),
+    registeredFrom: isoDateOnlySchema.optional(),
+    registeredTo: isoDateOnlySchema.optional(),
+  })
+  .strict()
+  .refine((q) => !q.registeredFrom || !q.registeredTo || q.registeredFrom <= q.registeredTo, {
+    message: 'registeredFrom must not be after registeredTo',
+  });
+
+export const adminCreateMemberSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(150),
+    phone: phoneE164Schema,
+    email: z.string().trim().email().max(255).optional(),
+    preferredLocale: z.enum(['en', 'te']).default('en'),
+    status: adminMemberInitialStatusSchema.default('REGISTERED'),
+    dob: isoDateOnlySchema.optional(),
+    gender: z.string().trim().min(1).max(24).optional(),
+    heightCm: z.number().min(50).max(260).optional(),
+    emergencyContactName: z.string().trim().min(2).max(150).optional(),
+    emergencyContactPhone: phoneE164Schema.optional(),
+    branchId: uuidSchema.optional(),
+  })
+  .strict()
+  .refine((data) => data.status === 'LEAD' || data.dob !== undefined, {
+    message: 'Date of birth is required for member registration and onboarding',
+    path: ['dob'],
+  });
+
+export const adminUpdateMemberSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(150).optional(),
+    dob: isoDateOnlySchema.optional(),
+    gender: z.string().trim().min(1).max(24).nullable().optional(),
+    heightCm: z.number().min(50).max(260).nullable().optional(),
+    emergencyContactName: z.string().trim().min(2).max(150).nullable().optional(),
+    emergencyContactPhone: phoneE164Schema.nullable().optional(),
+    branchId: uuidSchema.nullable().optional(),
+    status: z.enum(['REGISTERED', 'ONBOARDING']).optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one editable profile field must be provided',
+  });
+
+export const memberLifecycleActionSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export const assignTrainerSchema = z
+  .object({
+    trainerId: uuidSchema,
+  })
+  .strict();
+
+export type AdminMemberListQuery = z.infer<typeof adminMemberListQuerySchema>;
+export type AdminCreateMemberInput = z.infer<typeof adminCreateMemberSchema>;
+export type AdminUpdateMemberInput = z.infer<typeof adminUpdateMemberSchema>;
+export type MemberLifecycleActionInput = z.infer<typeof memberLifecycleActionSchema>;
+export type AssignTrainerInput = z.infer<typeof assignTrainerSchema>;
+
+export const exerciseDifficultySchema = z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']);
+export const exerciseLifecycleStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']);
+
+export const createExerciseSchema = z
+  .object({
+    name: z.string().trim().min(1).max(150),
+    description: z.string().trim().max(4000).nullable().optional(),
+    mode: workoutModeSchema,
+    primaryMuscleGroup: z.string().trim().min(1).max(80),
+    secondaryMuscleGroups: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+    equipment: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+    difficulty: exerciseDifficultySchema,
+    instructions: z.array(z.string().trim().min(1).max(1000)).min(1).max(30),
+    postureGuidance: z.string().trim().max(2000).nullable().optional(),
+    commonMistakes: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
+    safetyInstructions: z.string().trim().max(2000).nullable().optional(),
+    alternativeExerciseIds: z.array(uuidSchema).max(20).default([]),
+  })
+  .strict();
+
+export const updateExerciseSchema = z
+  .object({
+    name: z.string().trim().min(1).max(150).optional(),
+    description: z.string().trim().max(4000).nullable().optional(),
+    mode: workoutModeSchema.optional(),
+    primaryMuscleGroup: z.string().trim().min(1).max(80).optional(),
+    secondaryMuscleGroups: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+    equipment: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+    difficulty: exerciseDifficultySchema.optional(),
+    instructions: z.array(z.string().trim().min(1).max(1000)).min(1).max(30).optional(),
+    postureGuidance: z.string().trim().max(2000).nullable().optional(),
+    commonMistakes: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
+    safetyInstructions: z.string().trim().max(2000).nullable().optional(),
+    alternativeExerciseIds: z.array(uuidSchema).max(20).optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one editable exercise field must be provided',
+  });
+
+export const listExercisesQuerySchema = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    mode: workoutModeSchema.optional(),
+    primaryMuscleGroup: z.string().trim().max(80).optional(),
+    equipment: z.string().trim().max(80).optional(),
+    difficulty: exerciseDifficultySchema.optional(),
+    status: exerciseLifecycleStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+
+export const createExerciseVideoUploadSchema = z
+  .object({
+    filename: z
+      .string()
+      .trim()
+      .min(5)
+      .max(255)
+      .refine((v) => v.toLowerCase().endsWith('.mp4'), {
+        message: 'Exercise video filename must end with .mp4',
+      }),
+    mimeType: z.literal('video/mp4'),
+    sizeBytes: z
+      .number()
+      .int()
+      .min(1)
+      .max(100 * 1024 * 1024),
+  })
+  .strict();
+
+export const exerciseVideoUrlQuerySchema = z
+  .object({
+    mediaId: uuidSchema.optional(),
+    ttlSeconds: z.coerce.number().int().min(30).max(600).default(180),
+  })
+  .strict();
+
+export type CreateExerciseInput = z.infer<typeof createExerciseSchema>;
+export type UpdateExerciseInput = z.infer<typeof updateExerciseSchema>;
+export type ListExercisesQuery = z.infer<typeof listExercisesQuerySchema>;
+export type CreateExerciseVideoUploadInput = z.infer<typeof createExerciseVideoUploadSchema>;
+export type ExerciseVideoUrlQuery = z.infer<typeof exerciseVideoUrlQuerySchema>;
+
+export const registrationRequestStatusSchema = z.enum([
+  'REGISTERED',
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'ACTIVATION_PENDING',
+  'ACTIVE',
+  'REJECTED',
+  'SUSPENDED',
+  'EXPIRED_INVITATION',
+]);
+
+// Public registration strictly forbids selecting privileged roles or supplying status/loginId
+export const submitPublicRegistrationSchema = z
+  .object({
+    gymSlug: z
+      .string()
+      .trim()
+      .min(2)
+      .max(80)
+      .regex(/^[a-z0-9-]+$/i, 'Invalid gym slug'),
+    fullName: z.string().trim().min(2).max(150),
+    email: z.string().trim().toLowerCase().email().max(255),
+    phone: phoneE164Schema,
+    notes: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict();
+
+export const listRegistrationRequestsQuerySchema = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    status: registrationRequestStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+
+export const rejectRegistrationSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export const suspendRegistrationSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export const approveRegistrationSchema = z
+  .object({
+    assignRole: z.enum(['MEMBER', 'TRAINER', 'STAFF', 'GYM_ADMIN']).optional(),
+  })
+  .strict();
+
+export const activateAccountSchema = z
+  .object({
+    token: z.string().trim().min(32).max(256),
+    password: z
+      .string()
+      .min(10, 'Password must be at least 10 characters')
+      .max(128, 'Password must be at most 128 characters'),
+  })
+  .strict();
+
+export type SubmitPublicRegistrationInput = z.infer<typeof submitPublicRegistrationSchema>;
+export type ListRegistrationRequestsQuery = z.infer<typeof listRegistrationRequestsQuerySchema>;
+export type RejectRegistrationInput = z.infer<typeof rejectRegistrationSchema>;
+export type SuspendRegistrationInput = z.infer<typeof suspendRegistrationSchema>;
+export type ApproveRegistrationInput = z.infer<typeof approveRegistrationSchema>;
+export type ActivateAccountInput = z.infer<typeof activateAccountSchema>;

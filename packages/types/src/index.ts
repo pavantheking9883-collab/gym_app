@@ -22,6 +22,7 @@ export type PermissionKey =
   | 'attendance:correct'
   | 'workout:read'
   | 'workout:read_self'
+  | 'workout:write_self'
   | 'workout:assign'
   | 'nutrition:read'
   | 'nutrition:read_self'
@@ -143,6 +144,7 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleCode, readonly PermissionKey[]> 
     'membership:freeze_request_self',
     'attendance:read_self',
     'workout:read_self',
+    'workout:write_self',
     'nutrition:read_self',
     'diet_store:read',
     'diet_store:purchase_self',
@@ -220,4 +222,267 @@ export interface HealthStatus {
   service: string;
   timestamp: string;
   checks?: Record<string, { status: 'up' | 'down'; latencyMs?: number }>;
+}
+
+export type MemberAccountStatus =
+  'LEAD' | 'REGISTERED' | 'ONBOARDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+
+export interface AdminMemberSummaryDto {
+  id: string;
+  gymId: string;
+  branchId: string | null;
+  branchName: string | null;
+  userId: string;
+  memberCode: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  status: MemberAccountStatus;
+  dob: string | null;
+  gender: string | null;
+  heightCm: number | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MemberAuditHistoryItemDto {
+  id: string;
+  action: string;
+  actorUserId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface TrainerAssignmentDto {
+  id: string;
+  gymId: string;
+  trainerId: string;
+  trainerName: string;
+  memberId: string;
+  isActive: boolean;
+  assignedAt: string;
+  unassignedAt: string | null;
+}
+
+export interface TrainerSummaryDto {
+  id: string;
+  fullName: string;
+  specializations: string[];
+  isAcceptingClients: boolean;
+}
+
+export interface TrainerAssignedMemberDto {
+  assignmentId: string;
+  memberId: string;
+  memberCode: string;
+  fullName: string;
+  status: MemberAccountStatus;
+  branchName: string | null;
+  assignedAt: string;
+}
+
+export interface AdminMemberDetailDto extends AdminMemberSummaryDto {
+  preferredLocale: Locale;
+  isUserActive: boolean;
+  registrationHistory: MemberAuditHistoryItemDto[];
+  trainerAssignments: TrainerAssignmentDto[];
+}
+
+export interface PaginatedMembersResponseDto {
+  items: AdminMemberSummaryDto[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface SafeMemberProfileDto {
+  id: string;
+  gymId: string;
+  branchId: string | null;
+  userId: string;
+  memberCode: string;
+  fullName: string;
+  status: MemberAccountStatus;
+  dob: string | null;
+  gender: string | null;
+  heightCm: number | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MemberSelfProfileUpdatePayload {
+  fullName?: string;
+  dob?: string;
+  gender?: string | null;
+  heightCm?: number | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+}
+
+export type ExerciseDifficulty = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
+export type ExerciseLifecycleStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type ExerciseMediaLifecycleStatus = 'QUARANTINED' | 'READY' | 'ARCHIVED';
+
+export interface ExerciseMediaDto {
+  id: string;
+  mediaType: string;
+  mimeType: string;
+  fileSize: number;
+  status: ExerciseMediaLifecycleStatus;
+  createdAt: string;
+}
+
+export interface ExerciseSummaryDto {
+  id: string;
+  gymId: string;
+  name: string;
+  description: string | null;
+  mode: WorkoutMode;
+  primaryMuscleGroup: string;
+  secondaryMuscleGroups: string[];
+  equipment: string[];
+  difficulty: ExerciseDifficulty;
+  status: ExerciseLifecycleStatus;
+  hasReadyVideo: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExerciseDetailDto extends ExerciseSummaryDto {
+  instructions: string[];
+  postureGuidance: string | null;
+  commonMistakes: string[];
+  safetyInstructions: string | null;
+  alternativeExerciseIds: string[];
+  media: ExerciseMediaDto[];
+}
+
+export interface PaginatedExercisesResponseDto {
+  items: ExerciseSummaryDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface IssuedExerciseVideoUploadDto {
+  mediaId: string;
+  uploadUrl: string;
+  expiresInSeconds: number;
+}
+
+export interface ExerciseVideoDownloadDto {
+  mediaId: string;
+  downloadUrl: string;
+  expiresInSeconds: number;
+}
+
+export interface CreateExercisePayload {
+  name: string;
+  description?: string | null;
+  mode: WorkoutMode;
+  primaryMuscleGroup: string;
+  secondaryMuscleGroups?: string[];
+  equipment?: string[];
+  difficulty: ExerciseDifficulty;
+  instructions: string[];
+  postureGuidance?: string | null;
+  commonMistakes?: string[];
+  safetyInstructions?: string | null;
+  alternativeExerciseIds?: string[];
+}
+
+export type UpdateExercisePayload = Partial<CreateExercisePayload>;
+
+export interface ListExercisesParams {
+  search?: string;
+  mode?: WorkoutMode;
+  primaryMuscleGroup?: string;
+  equipment?: string;
+  difficulty?: ExerciseDifficulty;
+  status?: ExerciseLifecycleStatus;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CreateExerciseVideoUploadPayload {
+  filename: string;
+  mimeType: 'video/mp4';
+  sizeBytes: number;
+}
+
+export type RegistrationRequestStatus =
+  | 'REGISTERED'
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'ACTIVATION_PENDING'
+  | 'ACTIVE'
+  | 'REJECTED'
+  | 'SUSPENDED'
+  | 'EXPIRED_INVITATION';
+
+export type EmailDeliveryStatus = 'PENDING' | 'SENT' | 'FAILED' | 'UNAVAILABLE';
+
+export interface ActivationInvitationSummaryDto {
+  id: string;
+  loginId: string;
+  email: string;
+  expiresAt: string;
+  usedAt: string | null;
+  revokedAt: string | null;
+  deliveryStatus: EmailDeliveryStatus;
+  deliveryAttempts: number;
+  lastDeliveryError: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface RegistrationRequestDto {
+  id: string;
+  gymId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  requestedRole: RoleCode;
+  status: RegistrationRequestStatus;
+  assignedLoginId: string | null;
+  userId: string | null;
+  reviewedByUserId: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  suspensionReason: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  latestInvitation: ActivationInvitationSummaryDto | null;
+}
+
+export interface PaginatedRegistrationsResponseDto {
+  items: RegistrationRequestDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface RegistrationSubmitResponseDto {
+  status: 'RECEIVED';
+  message: string;
+}
+
+export interface RegistrationApproveResponseDto {
+  registration: RegistrationRequestDto;
+  invitation: ActivationInvitationSummaryDto;
+}
+
+export interface AccountActivationResponseDto {
+  status: 'ACTIVE';
+  loginId: string;
+  requiresMfaEnrollment: boolean;
+  message: string;
 }

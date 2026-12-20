@@ -1,7 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigurableEmailProvider, EMAIL_PROVIDER_TOKEN } from '../infra/email.provider';
+import { MEDIA_STORAGE_PROVIDER_TOKEN, S3StorageService } from '../infra/storage.service';
+import {
+  PublicRegistrationController,
+  RegistrationAdminController,
+} from './identity/registration/registration-approval.controller';
+import { RegistrationApprovalService } from './identity/registration/registration-approval.service';
 import { PrismaService } from '../infra/prisma.service';
 import { RedisService } from '../infra/redis.service';
+import { WorkoutMediaStorageService } from './workouts/workout-storage.service';
+import { ExercisesService } from './workouts/exercises.service';
+import { ExercisesController } from './workouts/exercises.controller';
 import { AccountSecurityService } from './identity/account-security.service';
 import { PasswordHashService } from './identity/crypto/password-hash.service';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
@@ -33,6 +43,14 @@ import { SessionService } from './identity/sessions/session.service';
 import { StaffAuthController } from './identity/staff/staff-auth.controller';
 import { StaffAuthService } from './identity/staff/staff-auth.service';
 import { JwtTokenService } from './identity/tokens/jwt-token.service';
+import { MemberCodeAllocationService } from './members/member-code-allocation.service';
+import { MemberLifecycleService } from './members/member-lifecycle.service';
+import { MembersAdminController } from './members/members-admin.controller';
+import { MembersAdminService } from './members/members-admin.service';
+import { MembersSelfController } from './members/members-self.controller';
+import { MembersService } from './members/members.service';
+import { TrainerAssignmentsService } from './members/trainer-assignments.service';
+import { TrainersController } from './members/trainers.controller';
 
 // M2-B1/B2/B3/B4 Identity, OTP, Staff Auth, MFA, Owner MFA Recovery & Rotating Refresh Sessions.
 @Module({
@@ -44,6 +62,11 @@ import { JwtTokenService } from './identity/tokens/jwt-token.service';
     MfaController,
     OwnerMfaRecoveryController,
     RbacController,
+    MembersSelfController,
+    MembersAdminController,
+    TrainersController,
+    PublicRegistrationController,
+    RegistrationAdminController,
   ],
   providers: [
     PrismaService,
@@ -69,6 +92,17 @@ import { JwtTokenService } from './identity/tokens/jwt-token.service';
     StaffAuthService,
     MfaService,
     OwnerMfaRecoveryService,
+    MemberCodeAllocationService,
+    MembersService,
+    MembersAdminService,
+    MemberLifecycleService,
+    TrainerAssignmentsService,
+    ConfigurableEmailProvider,
+    {
+      provide: EMAIL_PROVIDER_TOKEN,
+      useExisting: ConfigurableEmailProvider,
+    },
+    RegistrationApprovalService,
     {
       provide: OTP_PROVIDER_TOKEN,
       inject: [ConfigService, MockOtpProvider],
@@ -103,6 +137,8 @@ import { JwtTokenService } from './identity/tokens/jwt-token.service';
     SecurityNotificationService,
     AccountSecurityService,
     SessionService,
+    EMAIL_PROVIDER_TOKEN,
+    RegistrationApprovalService,
   ],
 })
 export class IdentityModule {}
@@ -119,7 +155,21 @@ export class BillingModule {}
 @Module({})
 export class AttendanceModule {}
 
-@Module({})
+@Module({
+  imports: [ConfigModule, IdentityModule],
+  controllers: [ExercisesController],
+  providers: [
+    PrismaService,
+    S3StorageService,
+    {
+      provide: MEDIA_STORAGE_PROVIDER_TOKEN,
+      useExisting: S3StorageService,
+    },
+    WorkoutMediaStorageService,
+    ExercisesService,
+  ],
+  exports: [MEDIA_STORAGE_PROVIDER_TOKEN, WorkoutMediaStorageService, ExercisesService],
+})
 export class WorkoutModule {}
 
 @Module({})

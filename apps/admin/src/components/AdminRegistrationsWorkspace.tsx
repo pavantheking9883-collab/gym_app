@@ -1,0 +1,299 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Mail, RefreshCw, Search, XCircle } from 'lucide-react';
+import { GymApiClient } from '@gym/api-client';
+import { getDictionary } from '@gym/localization';
+import type {
+  Locale,
+  PermissionKey,
+  RegistrationRequestDto,
+  RegistrationRequestStatus,
+} from '@gym/types';
+import { SurfaceCard } from '@gym/ui';
+
+export interface AdminRegistrationsWorkspaceProps {
+  locale: Locale;
+  accessToken: string | null;
+  permissions: PermissionKey[];
+}
+
+export function AdminRegistrationsWorkspace({
+  locale,
+  accessToken,
+  permissions,
+}: AdminRegistrationsWorkspaceProps) {
+  const t = getDictionary(locale).registrations;
+  const apiBaseUrl = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
+
+  const apiClient = useMemo(
+    () =>
+      new GymApiClient({
+        baseUrl: apiBaseUrl,
+        getLocale: () => locale,
+        getAccessToken: () => accessToken,
+      }),
+    [accessToken, apiBaseUrl, locale],
+  );
+
+  const canWrite = permissions.includes('member:write');
+
+  const [items, setItems] = useState<RegistrationRequestDto[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<RegistrationRequestStatus | ''>('');
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const loadList = useCallback(async () => {
+    if (!accessToken) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiClient.listRegistrations({
+        ...(search.trim() ? { search: search.trim() } : {}),
+        ...(statusFilter ? { status: statusFilter } : {}),
+        page: 1,
+        pageSize: 25,
+      });
+      setItems(res.items);
+      setTotal(res.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load registration requests');
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken, apiClient, search, statusFilter]);
+
+  useEffect(() => {
+    void loadList();
+  }, [loadList]);
+
+  const handleApprove = async (id: string) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiClient.approveRegistration(id, 'MEMBER');
+      setFeedback(
+        `Approved. Login ID: ${res.invitation.loginId}. Email status: ${res.invitation.deliveryStatus}.`,
+      );
+      await loadList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Approval failed');
+    }
+  };
+
+  const handleReject = async (id: string) => {
+    if (rejectReason.trim().length < 3) {
+      setError('Please enter a rejection reason (at least 3 characters).');
+      return;
+    }
+    setError(null);
+    setFeedback(null);
+    try {
+      await apiClient.rejectRegistration(id, rejectReason.trim());
+      setRejectingId(null);
+      setRejectReason('');
+      setFeedback('Registration rejected.');
+      await loadList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Rejection failed');
+    }
+  };
+
+  const handleResend = async (id: string) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiClient.resendActivationEmail(id);
+      setFeedback(`Activation resent. Email status: ${res.invitation.deliveryStatus}.`);
+      await loadList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Resend failed');
+    }
+  };
+
+  if (!accessToken) {
+    return (
+      <SurfaceCard title={t.adminTitle} subtitle={t.adminSubtitle}>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Sign in with an authorized management account above to review pending registrations.
+        </p>
+      </SurfaceCard>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <SurfaceCard title={`${t.adminTitle} (${total})`} subtitle={t.adminSubtitle}>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--text-secondary)]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-canvas)] py-2 pr-3 pl-9 text-xs"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as RegistrationRequestStatus | '')}
+              className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+            >
+              <option value="">{t.allStatuses}</option>
+              <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
+              <option value="ACTIVATION_PENDING">ACTIVATION_PENDING</option>
+              <option value="EXPIRED_INVITATION">EXPIRED_INVITATION</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="REJECTED">REJECTED</option>
+              <option value="SUSPENDED">SUSPENDED</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => void loadList()}
+              className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-2 text-xs font-semibold"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {error ? (
+            <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+              {error}
+            </p>
+          ) : null}
+          {feedback ? (
+            <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-300">
+              {feedback}
+            </p>
+          ) : null}
+
+          {loading ? (
+            <p className="text-xs text-[var(--text-secondary)]">{t.loadingList}</p>
+          ) : items.length === 0 ? (
+            <p className="text-xs text-[var(--text-secondary)]">{t.emptyList}</p>
+          ) : (
+            <div className="space-y-2.5">
+              {items.map((req) => (
+                <div
+                  key={req.id}
+                  className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-[var(--text-primary)]">{req.fullName}</p>
+                      <p className="text-[var(--text-secondary)]">
+                        {req.email} · {req.phone} · Role: {req.requestedRole}
+                      </p>
+                      {req.assignedLoginId ? (
+                        <p className="text-[11px] text-[var(--brand-primary)]">
+                          {t.loginIdLabel}: {req.assignedLoginId}
+                        </p>
+                      ) : null}
+                      {req.latestInvitation ? (
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          {t.deliveryLabel}: {req.latestInvitation.deliveryStatus} (attempts:{' '}
+                          {req.latestInvitation.deliveryAttempts})
+                          {req.latestInvitation.lastDeliveryError
+                            ? ` — ${req.latestInvitation.lastDeliveryError}`
+                            : ''}
+                        </p>
+                      ) : null}
+                      {req.rejectionReason ? (
+                        <p className="text-[11px] text-rose-300">Reason: {req.rejectionReason}</p>
+                      ) : null}
+                    </div>
+
+                    <span className="rounded-full border border-[var(--border-default)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--brand-primary)]">
+                      {req.status}
+                    </span>
+                  </div>
+
+                  {canWrite ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {req.status === 'PENDING_APPROVAL' || req.status === 'REGISTERED' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleApprove(req.id)}
+                            className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-3 py-1.5 font-bold text-black"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>{t.approveBtn}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRejectingId(req.id)}
+                            className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-rose-500/40 px-3 py-1.5 font-semibold text-rose-300"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>{t.rejectBtn}</span>
+                          </button>
+                        </>
+                      ) : null}
+
+                      {req.status === 'ACTIVATION_PENDING' ||
+                      req.status === 'EXPIRED_INVITATION' ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleResend(req.id)}
+                          className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-1.5 font-semibold"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          <span>{t.resendBtn}</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {rejectingId === req.id ? (
+                    <div className="mt-3 space-y-2 border-t border-[var(--border-default)] pt-2">
+                      <label className="block space-y-1">
+                        <span className="font-semibold text-[var(--text-secondary)]">
+                          {t.reasonLabel}
+                        </span>
+                        <input
+                          value={rejectReason}
+                          onChange={(e) => setRejectReason(e.target.value)}
+                          className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-1.5"
+                        />
+                      </label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleReject(req.id)}
+                          className="rounded-[var(--radius-md)] bg-rose-600 px-3 py-1.5 font-bold text-white"
+                        >
+                          {t.confirmRejectBtn}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRejectingId(null);
+                            setRejectReason('');
+                          }}
+                          className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-1.5"
+                        >
+                          {t.cancelBtn}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </SurfaceCard>
+    </div>
+  );
+}

@@ -1,52 +1,115 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
+  Activity,
+  AlertCircle,
   ArrowRight,
   Bell,
   Calendar,
-  Droplets,
+  CreditCard,
   Dumbbell,
-  Flame,
-  MapPin,
-  Moon,
+  RefreshCw,
   TrendingUp,
+  User,
   Utensils,
 } from 'lucide-react';
-import type { Locale } from '@gym/types';
-import {
-  AthleticButton,
-  MembershipPassCard,
-  ProgressRing,
-  QuickActionTile,
-  WorkoutProgramCard,
-} from '@gym/ui';
+import { GymApiClient } from '@gym/api-client';
+import type { Locale, SafeMemberProfileDto } from '@gym/types';
+import { AthleticButton, QuickActionTile, SurfaceCard } from '@gym/ui';
 import type { MemberCopy } from '../data/member-preview-data';
 import { getQuoteAtOffset } from '../data/motivational-quotes';
+import {
+  createDeduplicatedProfileFetcher,
+  extractMemberDashboardSummary,
+} from '../lib/member-dashboard';
+import { useAuthSession } from './AuthSessionProvider';
 
 export interface MemberHomeViewProps {
   locale: Locale;
   copy: MemberCopy;
-  sessionConfirmed: boolean;
-  onToggleConfirmSession: () => void;
-  onNavigateTab: (tab: 'workout' | 'nutrition' | 'trackers' | 'profile') => void;
-  onOpenQrSheet: () => void;
 }
 
-export function MemberHomeView({
-  locale,
-  copy,
-  sessionConfirmed,
-  onToggleConfirmSession,
-  onNavigateTab,
-  onOpenQrSheet,
-}: MemberHomeViewProps) {
+type DashboardLoadStatus = 'loading' | 'loaded' | 'empty' | 'error';
+
+export function MemberHomeView({ locale, copy }: MemberHomeViewProps) {
+  const router = useRouter();
+  const { session, apiBaseUrl, handleUnauthorized } = useAuthSession();
   const [quoteOffset, setQuoteOffset] = useState(0);
   const dailyQuote = getQuoteAtOffset(locale, quoteOffset);
 
+  const [loadStatus, setLoadStatus] = useState<DashboardLoadStatus>('loading');
+  const [profile, setProfile] = useState<SafeMemberProfileDto | null>(null);
+  const [errorKind, setErrorKind] = useState<'network' | 'server' | null>(null);
+  const [serverErrorMsg, setServerErrorMsg] = useState<string | null>(null);
+
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+  const tokenRef = useRef(session.accessToken);
+  tokenRef.current = session.accessToken;
+  const mountedRef = useRef(true);
+
+  const loaderRef = useRef(
+    createDeduplicatedProfileFetcher(() => {
+      const client = new GymApiClient({
+        baseUrl: apiBaseUrl,
+        getLocale: () => localeRef.current,
+        getAccessToken: () => tokenRef.current,
+      });
+      return client.getMyProfile();
+    }),
+  );
+
+  const loadDashboardProfile = useCallback(async () => {
+    if (!tokenRef.current) return;
+    const seq = loaderRef.current.nextSeq();
+    setLoadStatus('loading');
+    setErrorKind(null);
+    setServerErrorMsg(null);
+
+    const outcome = await loaderRef.current.fetchOnce();
+    if (!mountedRef.current || !loaderRef.current.isLatest(seq)) {
+      return;
+    }
+
+    if (outcome.status === 'unauthorized') {
+      handleUnauthorized();
+      return;
+    }
+    if (outcome.status === 'empty') {
+      setProfile(null);
+      setLoadStatus('empty');
+      return;
+    }
+    if (outcome.status === 'error') {
+      setProfile(null);
+      setLoadStatus('error');
+      setErrorKind(outcome.error.kind === 'network_error' ? 'network' : 'server');
+      setServerErrorMsg(outcome.error.message);
+      return;
+    }
+
+    setProfile(outcome.profile);
+    setLoadStatus('loaded');
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    if (session.accessToken) {
+      void loadDashboardProfile();
+    }
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [loadDashboardProfile, session.accessToken]);
+
+  const summary = profile ? extractMemberDashboardSummary(profile) : null;
+
   return (
     <div className="space-y-4">
-      {/* Seamless Full-Bleed Hero + Overlaid Brand Header (Matches Reference) */}
+      {/* Seamless Full-Bleed Hero + Overlaid Brand Header */}
       <section className="relative -mx-4 -mt-4 overflow-hidden bg-[#0b0d12]">
         <img
           src="/images/hero-athlete.jpg"
@@ -74,30 +137,17 @@ export function MemberHomeView({
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
-              <button
-                type="button"
-                onClick={onOpenQrSheet}
-                aria-label={copy.qrCheckIn}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:text-[var(--brand-primary)]"
+              <Link
+                href="/app/member/profile"
+                aria-label={copy.qaProfile}
+                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--brand-primary)]/70 bg-[var(--bg-surface-elevated)] text-white"
               >
-                <Bell className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('profile')}
-                aria-label="Open profile"
-                className="h-9 w-9 overflow-hidden rounded-full border-2 border-[var(--brand-primary)]/70 bg-[var(--bg-surface-elevated)]"
-              >
-                <img
-                  src="/images/member-avatar.jpg"
-                  alt="Member profile"
-                  className="h-full w-full object-cover"
-                />
-              </button>
+                <User className="h-4 w-4" />
+              </Link>
             </div>
           </div>
 
-          {/* Daily Rotating Motivational Quote + Start Workout Pill */}
+          {/* Daily Rotating Motivational Quote */}
           <div className="max-w-[68%] space-y-3 pb-2">
             <div>
               <h1 className="text-[28px] font-extrabold leading-[1.08] tracking-tight text-white sm:text-3xl">
@@ -106,7 +156,7 @@ export function MemberHomeView({
               </h1>
               <p className="mt-1.5 text-xs font-medium text-gray-300">{dailyQuote.tagline}</p>
             </div>
-            <AthleticButton variant="primary" onClick={() => onNavigateTab('workout')}>
+            <AthleticButton variant="primary" onClick={() => router.push('/app/member/workout')}>
               <span>{copy.heroCta}</span>
               <ArrowRight className="h-4 w-4" />
             </AthleticButton>
@@ -131,180 +181,177 @@ export function MemberHomeView({
         </div>
       </section>
 
+      {/* Authenticated Member Identity & Account Summary (Live GET /api/v1/members/me) */}
+      <SurfaceCard title={copy.dashboardProfileTitle}>
+        {loadStatus === 'loading' ? (
+          <div
+            role="status"
+            className="flex min-h-[88px] items-center text-xs text-[var(--text-secondary)]"
+          >
+            {copy.profileLoading}
+          </div>
+        ) : loadStatus === 'empty' ? (
+          <div className="flex min-h-[88px] flex-col justify-center gap-2 text-xs text-[var(--text-secondary)]">
+            <p className="font-bold text-[var(--text-primary)]">{copy.profileEmptyTitle}</p>
+            <p>{copy.profileEmptyDesc}</p>
+          </div>
+        ) : loadStatus === 'error' ? (
+          <div className="space-y-3 text-xs">
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-rose-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                {errorKind === 'network'
+                  ? copy.profileNetworkError
+                  : serverErrorMsg || copy.profileServerError}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadDashboardProfile()}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] px-3.5 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{copy.profileRetryBtn}</span>
+            </button>
+          </div>
+        ) : summary ? (
+          <div className="space-y-3 text-xs">
+            {summary.accountStatus === 'ONBOARDING' ? (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
+                {copy.profileOnboardingConsentNotice}
+              </div>
+            ) : null}
+
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-3">
+                <dt className="text-[var(--text-secondary)]">{copy.dashboardMemberNameLabel}</dt>
+                <dd className="mt-0.5 truncate font-bold text-[var(--text-primary)]">
+                  {summary.fullName}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-3">
+                <dt className="text-[var(--text-secondary)]">{copy.memberCodeLabel}</dt>
+                <dd className="mt-0.5 font-mono font-bold text-[var(--brand-primary)]">
+                  {summary.memberCode}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-3">
+                <dt className="text-[var(--text-secondary)]">{copy.accountStatusLabel}</dt>
+                <dd className="mt-0.5 font-bold text-[var(--text-primary)]">
+                  {summary.accountStatus}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-3">
+                <dt className="text-[var(--text-secondary)]">{copy.membershipStatusLabel}</dt>
+                <dd className="mt-0.5 font-bold text-[var(--text-secondary)]">
+                  {copy.notYetAvailable}
+                </dd>
+              </div>
+            </dl>
+
+            <div>
+              <Link
+                href="/app/member/profile"
+                className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+              >
+                <span>{copy.dashboardEditProfileLink}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        ) : null}
+      </SurfaceCard>
+
       {/* Quick Actions */}
       <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[var(--text-primary)]">{copy.quickActions}</h3>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('workout')}
+          <h2 className="text-sm font-bold text-[var(--text-primary)]">{copy.quickActions}</h2>
+          <Link
+            href="/app/member/workout"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-primary)]"
           >
             <span>{copy.seeAll}</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </button>
+          </Link>
         </div>
         <div className="grid grid-cols-4 gap-2">
           <QuickActionTile
             icon={<Dumbbell className="h-5 w-5" />}
             label={copy.qaWorkouts}
-            onClick={() => onNavigateTab('workout')}
+            onClick={() => router.push('/app/member/workout')}
           />
           <QuickActionTile
             icon={<TrendingUp className="h-5 w-5" />}
             label={copy.qaProgress}
-            onClick={() => onNavigateTab('trackers')}
+            onClick={() => router.push('/app/member/trackers')}
           />
           <QuickActionTile
             icon={<Utensils className="h-5 w-5" />}
             label={copy.qaNutrition}
-            onClick={() => onNavigateTab('nutrition')}
+            onClick={() => router.push('/app/member/nutrition')}
           />
           <QuickActionTile
-            icon={<Calendar className="h-5 w-5" />}
-            label={copy.qaBook}
-            onClick={onToggleConfirmSession}
+            icon={<User className="h-5 w-5" />}
+            label={copy.qaProfile}
+            onClick={() => router.push('/app/member/profile')}
           />
         </div>
       </section>
 
-      {/* Membership Status + Prominent QR Attendance */}
-      <MembershipPassCard
-        planName="Quarterly Strength Pass"
-        statusLabel="ACTIVE"
-        expiresLabel="Valid until 31 Mar 2027"
-        memberCode="TFC-2041"
-        qrActionLabel={copy.qrCheckIn}
-        onOpenQr={onOpenQrSheet}
-      />
-
-      {/* Weekly Progress + Streak */}
-      <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-[var(--brand-primary)]" />
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">{copy.yourProgress}</h3>
+      {/* Unimplemented Backend Modules — Explicit "Not yet available" States */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <SurfaceCard title={copy.membershipTitle} subtitle={copy.notYetAvailable}>
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+            <p>{copy.membershipUnavailableDesc}</p>
           </div>
-          <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
-            {copy.thisWeek}
-          </span>
-        </div>
-        <div className="flex items-center gap-4">
-          <ProgressRing percent={78} size={82} strokeWidth={8} accent="success" />
-          <div className="grid flex-1 grid-cols-2 gap-3">
-            <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-2.5">
-              <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
-                <Dumbbell className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-                {copy.workoutsLabel}
-              </span>
-              <span className="tabular-nums mt-1 block text-base font-extrabold text-[var(--text-primary)]">
-                4 / 5
-              </span>
-            </div>
-            <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-2.5">
-              <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
-                <Flame className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-                {copy.caloriesLabel}
-              </span>
-              <span className="tabular-nums mt-1 block text-base font-extrabold text-[var(--text-primary)]">
-                2,480 kcal
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-2 text-xs">
-          <span className="flex items-center gap-1.5 font-semibold text-[var(--brand-primary)]">
-            <Flame className="h-4 w-4" />
-            {copy.streakLabel}
-          </span>
-          <span className="text-[var(--text-secondary)]">Next milestone: 14 days</span>
-        </div>
-      </section>
+        </SurfaceCard>
 
-      {/* Today's Workout */}
-      <WorkoutProgramCard
-        title="Upper Body Hypertrophy"
-        modeLabel={copy.todaysWorkout}
-        modeTone="strength"
-        meta="45 min · 5 exercises · Coach Vikram"
-        progressPercent={40}
-        ctaLabel={copy.heroCta}
-        onSelect={() => onNavigateTab('workout')}
-      />
-
-      {/* Water & Sleep Summary */}
-      <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-        <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[var(--text-primary)]">{copy.waterSleepTitle}</h3>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('trackers')}
-            className="text-xs font-semibold text-[var(--brand-primary)]"
-          >
-            {copy.viewAll}
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-3">
-            <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-              <Droplets className="h-4 w-4 text-[var(--status-info)]" />
-              {copy.waterLabel}
-            </span>
-            <p className="tabular-nums mt-1 text-base font-extrabold text-[var(--text-primary)]">
-              2.4 / 3.5 L
-            </p>
+        <SurfaceCard title={copy.yourProgress} subtitle={copy.notYetAvailable}>
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+            <p>{copy.attendanceUnavailableDesc}</p>
           </div>
-          <div className="rounded-xl bg-[var(--bg-surface-elevated)] p-3">
-            <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-              <Moon className="h-4 w-4 text-[var(--brand-primary)]" />
-              {copy.sleepLabel}
-            </span>
-            <p className="tabular-nums mt-1 text-base font-extrabold text-[var(--text-primary)]">
-              7.2 / 8.0 hrs
-            </p>
-          </div>
-        </div>
-      </section>
+        </SurfaceCard>
 
-      {/* Upcoming Session */}
-      <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-            <Calendar className="h-4 w-4 text-[var(--brand-primary)]" />
-            {copy.upcomingSession}
-          </span>
-          <span className="text-xs font-semibold text-[var(--brand-primary)]">{copy.viewAll}</span>
-        </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-surface-elevated)] p-3">
-          <div className="min-w-0">
-            <p className="text-[11px] text-[var(--text-secondary)]">Tomorrow · 7:00 AM</p>
-            <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-              Strength Training
-            </p>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
-              <MapPin className="h-3 w-3" /> Main Gym
-            </p>
+        <SurfaceCard title={copy.todaysWorkout} subtitle={copy.notYetAvailable}>
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+            <p>{copy.workoutUnavailableDesc}</p>
           </div>
-          <AthleticButton
-            variant={sessionConfirmed ? 'secondary' : 'primary'}
-            onClick={onToggleConfirmSession}
-          >
-            {sessionConfirmed ? copy.confirmed : copy.confirm}
-          </AthleticButton>
-        </div>
-      </section>
+        </SurfaceCard>
 
-      {/* Announcements & Reminders */}
-      <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-        <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-          <Bell className="h-4 w-4 text-[var(--brand-primary)]" />
-          <span>{copy.announcementsTitle}</span>
+        <SurfaceCard title={copy.dashboardNutritionTitle} subtitle={copy.notYetAvailable}>
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <Utensils className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+            <p>{copy.nutritionUnavailableDesc}</p>
+          </div>
+        </SurfaceCard>
+
+        <SurfaceCard title={copy.dashboardTrackersTitle} subtitle={copy.notYetAvailable}>
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <Activity className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+            <p>{copy.trackersUnavailableDesc}</p>
+          </div>
+        </SurfaceCard>
+
+        <SurfaceCard title={copy.upcomingSession} subtitle={copy.notYetAvailable}>
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+            <p>{copy.sessionUnavailableDesc}</p>
+          </div>
+        </SurfaceCard>
+      </div>
+
+      <SurfaceCard title={copy.announcementsTitle} subtitle={copy.notYetAvailable}>
+        <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+          <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+          <p>{copy.announcementsUnavailableDesc}</p>
         </div>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-          Sunday 6:30 AM Mobility &amp; Recovery Workshop open for all active members. Bring a towel
-          and water bottle.
-        </p>
-      </section>
+      </SurfaceCard>
     </div>
   );
 }

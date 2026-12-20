@@ -1,15 +1,29 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BarChart3, CreditCard, QrCode, Settings, ShieldCheck, Users } from 'lucide-react';
+import {
+  BarChart3,
+  CreditCard,
+  QrCode,
+  Settings,
+  ShieldCheck,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import type { Locale, ThemeMode } from '@gym/types';
+import type { Locale, PermissionKey, ThemeMode } from '@gym/types';
 import { EmptyState, FoundationControls, RbacMfaPreviewPanel, SurfaceCard } from '@gym/ui';
+import { AdminMembersWorkspace } from '../components/AdminMembersWorkspace';
+import { AdminRegistrationsWorkspace } from '../components/AdminRegistrationsWorkspace';
 
 export default function AdminShellPage() {
   const [locale, setLocale] = useState<Locale>('en');
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [activeKey, setActiveKey] = useState('overview');
+  const [liveAuth, setLiveAuth] = useState<{
+    accessToken: string | null;
+    permissions: PermissionKey[];
+  }>({ accessToken: null, permissions: [] });
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -21,6 +35,11 @@ export default function AdminShellPage() {
   const navItems = [
     { key: 'overview', label: t.adminNav.overview, icon: <BarChart3 className="h-4 w-4" /> },
     { key: 'members', label: t.adminNav.members, icon: <Users className="h-4 w-4" /> },
+    {
+      key: 'registrations',
+      label: t.registrations.navTitle,
+      icon: <UserCheck className="h-4 w-4" />,
+    },
     { key: 'trainers', label: t.adminNav.trainers, icon: <ShieldCheck className="h-4 w-4" /> },
     { key: 'attendance', label: t.adminNav.attendance, icon: <QrCode className="h-4 w-4" /> },
     { key: 'billing', label: t.adminNav.billing, icon: <CreditCard className="h-4 w-4" /> },
@@ -66,13 +85,36 @@ export default function AdminShellPage() {
           />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-6">
-          <RbacMfaPreviewPanel surface="admin" activeSection={activeKey} />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <SurfaceCard title={t.shell.adminSubtitle}>
-              <p className="text-sm text-[var(--text-secondary)]">{t.shell.foundationNotice}</p>
-            </SurfaceCard>
-            <EmptyState locale={locale} />
-          </div>
+          <RbacMfaPreviewPanel
+            surface="admin"
+            activeSection={activeKey}
+            onSessionChange={(session) =>
+              setLiveAuth({
+                accessToken: session.accessToken,
+                permissions: session.permissions,
+              })
+            }
+          />
+          {activeKey === 'members' ? (
+            <AdminMembersWorkspace
+              locale={locale}
+              accessToken={liveAuth.accessToken}
+              permissions={liveAuth.permissions}
+            />
+          ) : activeKey === 'registrations' ? (
+            <AdminRegistrationsWorkspace
+              locale={locale}
+              accessToken={liveAuth.accessToken}
+              permissions={liveAuth.permissions}
+            />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <SurfaceCard title={t.shell.adminSubtitle}>
+                <p className="text-sm text-[var(--text-secondary)]">{t.shell.foundationNotice}</p>
+              </SurfaceCard>
+              <EmptyState locale={locale} />
+            </div>
+          )}
         </main>
       </div>
     </div>

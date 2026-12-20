@@ -13,4 +13,14 @@ describe('@gym/localization', () => {
     expect(getDictionary('te').memberNav.home).toBe('హోమ్');
     expect(formatInr(150000, 'en')).toContain('1,500');
   });
+
+  it('provides localized Strength Mode and Recovery Mode descriptions in English and Telugu', () => {
+    const enDict = getDictionary('en').unifiedPwa;
+    const teDict = getDictionary('te').unifiedPwa;
+    expect(enDict.strengthModeBody).toContain('Progressive compound lifts');
+    expect(enDict.recoveryModeBody).toContain('Mobility, active recovery');
+    expect(teDict.strengthModeBody).not.toBe(enDict.strengthModeBody);
+    expect(teDict.recoveryModeBody).not.toBe(enDict.recoveryModeBody);
+    expect(teDict.mfaEnrollTitle).not.toBe(enDict.mfaEnrollTitle);
+  });
 });

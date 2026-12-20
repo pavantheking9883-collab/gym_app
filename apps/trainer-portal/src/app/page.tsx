@@ -3,13 +3,18 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Dumbbell, LayoutDashboard, MessageSquare, Users, Utensils } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import type { Locale, ThemeMode } from '@gym/types';
+import type { Locale, PermissionKey, ThemeMode } from '@gym/types';
 import { EmptyState, FoundationControls, RbacMfaPreviewPanel, SurfaceCard } from '@gym/ui';
+import { TrainerAssignedMembersWorkspace } from '../components/TrainerAssignedMembersWorkspace';
 
 export default function TrainerShellPage() {
   const [locale, setLocale] = useState<Locale>('en');
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [activeKey, setActiveKey] = useState('dashboard');
+  const [liveAuth, setLiveAuth] = useState<{
+    accessToken: string | null;
+    permissions: PermissionKey[];
+  }>({ accessToken: null, permissions: [] });
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -70,11 +75,30 @@ export default function TrainerShellPage() {
           />
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6">
-          <RbacMfaPreviewPanel surface="trainer" activeSection={activeKey} />
-          <SurfaceCard title={t.shell.trainerSubtitle}>
-            <p className="text-sm text-[var(--text-secondary)]">{t.shell.foundationNotice}</p>
-          </SurfaceCard>
-          <EmptyState locale={locale} />
+          <RbacMfaPreviewPanel
+            surface="trainer"
+            activeSection={activeKey}
+            onSessionChange={(session) =>
+              setLiveAuth({
+                accessToken: session.accessToken,
+                permissions: session.permissions,
+              })
+            }
+          />
+          {activeKey === 'members' ? (
+            <TrainerAssignedMembersWorkspace
+              locale={locale}
+              accessToken={liveAuth.accessToken}
+              permissions={liveAuth.permissions}
+            />
+          ) : (
+            <>
+              <SurfaceCard title={t.shell.trainerSubtitle}>
+                <p className="text-sm text-[var(--text-secondary)]">{t.shell.foundationNotice}</p>
+              </SurfaceCard>
+              <EmptyState locale={locale} />
+            </>
+          )}
         </main>
       </div>
     </div>

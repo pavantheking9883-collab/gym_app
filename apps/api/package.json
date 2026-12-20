@@ -9,7 +9,7 @@
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --exclude \"**/*.integration.spec.ts\"",
-    "test:integration": "vitest run src/modules/identity/otp/otp-challenge.store.integration.spec.ts src/modules/identity/otp/otp-auth.integration.spec.ts src/modules/identity/sessions/session-auth.integration.spec.ts src/modules/identity/mfa/mfa-staff-auth.integration.spec.ts src/modules/identity/rbac/rbac.integration.spec.ts"
+    "test:integration": "vitest run src/modules/identity/otp/otp-challenge.store.integration.spec.ts src/modules/identity/otp/otp-auth.integration.spec.ts src/modules/identity/sessions/session-auth.integration.spec.ts src/modules/identity/mfa/mfa-staff-auth.integration.spec.ts src/modules/identity/rbac/rbac.integration.spec.ts src/modules/members/members.integration.spec.ts src/modules/members/members-admin.integration.spec.ts src/modules/members/member-lifecycle-trainer.integration.spec.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.758.0",

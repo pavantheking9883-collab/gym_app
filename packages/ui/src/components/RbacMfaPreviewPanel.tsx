@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -21,6 +21,12 @@ export interface RbacMfaPreviewPanelProps {
   surface: PreviewSurface;
   activeSection?: string;
   apiBaseUrl?: string;
+  onSessionChange?: (session: {
+    accessToken: string | null;
+    roles: RoleCode[];
+    authLevel: AuthLevel | null;
+    permissions: PermissionKey[];
+  }) => void;
 }
 
 interface LiveSessionState {
@@ -75,6 +81,7 @@ export function RbacMfaPreviewPanel({
   surface,
   activeSection = 'overview',
   apiBaseUrl = 'http://localhost:4000',
+  onSessionChange,
 }: RbacMfaPreviewPanelProps) {
   const [previewRole, setPreviewRole] = useState<RoleCode>(SURFACE_DEFAULT_ROLE[surface]);
   const [mfaStep, setMfaStep] = useState<
@@ -104,6 +111,18 @@ export function RbacMfaPreviewPanel({
     permissions: [],
     mfaOtpAuthUri: null,
   });
+
+  const onSessionChangeRef = useRef(onSessionChange);
+  onSessionChangeRef.current = onSessionChange;
+
+  useEffect(() => {
+    onSessionChangeRef.current?.({
+      accessToken: liveSession.accessToken,
+      roles: liveSession.roles,
+      authLevel: liveSession.authLevel,
+      permissions: liveSession.permissions,
+    });
+  }, [liveSession.accessToken, liveSession.roles, liveSession.authLevel, liveSession.permissions]);
 
   const activeRole = liveSession.roles[0] ?? previewRole;
   const effectivePermissions = useMemo<readonly PermissionKey[]>(() => {

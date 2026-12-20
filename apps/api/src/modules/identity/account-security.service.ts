@@ -20,6 +20,8 @@ export interface AccountStatusActionParams {
   reason: string;
 }
 
+export type TenantTx = Parameters<Parameters<typeof runWithTenantContext>[2]>[0];
+
 @Injectable()
 export class AccountSecurityService {
   private readonly logger = new Logger(AccountSecurityService.name);
@@ -34,61 +36,9 @@ export class AccountSecurityService {
     tokenEpoch: number;
     suspendedAt: string;
   }> {
-    if (params.actorUserId === params.targetUserId) {
-      throw new ForbiddenException({
-        errorCode: 'SELF_ACTION_FORBIDDEN',
-        message: 'Cannot suspend your own account',
-      });
-    }
-
-    const result = await runWithTenantContext(this.prisma, params.gymId, async (tx) => {
-      await this.assertActorAuthorized(tx, params.gymId, params.actorUserId, params.targetUserId);
-      const now = new Date();
-
-      const updated = await tx.user.update({
-        where: { gymId_id: { gymId: params.gymId, id: params.targetUserId } },
-        data: {
-          suspendedAt: now,
-          suspensionReason: params.reason,
-          tokenEpoch: { increment: 1 },
-        },
-        select: { id: true, tokenEpoch: true },
-      });
-
-      const activeFamilies = await tx.refreshToken.findMany({
-        where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
-        select: { familyId: true },
-        distinct: ['familyId'],
-      });
-
-      await tx.refreshToken.updateMany({
-        where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
-        data: { revokedAt: now, revocationReason: 'ACCOUNT_SUSPENDED' },
-      });
-
-      await tx.auditLog.create({
-        data: {
-          id: generateUuidV7(),
-          gymId: params.gymId,
-          actorUserId: params.actorUserId,
-          action: 'AUTH_ACCOUNT_SUSPENDED',
-          targetType: 'user',
-          targetId: params.targetUserId,
-          metadata: {
-            reason: params.reason,
-            newTokenEpoch: updated.tokenEpoch,
-            revokedFamilies: activeFamilies.length,
-          },
-        },
-      });
-
-      return {
-        userId: updated.id,
-        tokenEpoch: updated.tokenEpoch,
-        suspendedAt: now.toISOString(),
-        familyIds: activeFamilies.map((f) => f.familyId),
-      };
-    });
+    const result = await runWithTenantContext(this.prisma, params.gymId, (tx) =>
+      this.suspendAccountInTx(tx, params),
+    );
 
     await this.syncRevokedTokenEpoch(
       params.gymId,
@@ -104,65 +54,78 @@ export class AccountSecurityService {
     };
   }
 
+  async suspendAccountInTx(
+    tx: TenantTx,
+    params: AccountStatusActionParams,
+  ): Promise<{
+    userId: string;
+    tokenEpoch: number;
+    suspendedAt: string;
+    familyIds: string[];
+  }> {
+    if (params.actorUserId === params.targetUserId) {
+      throw new ForbiddenException({
+        errorCode: 'SELF_ACTION_FORBIDDEN',
+        message: 'Cannot suspend your own account',
+      });
+    }
+
+    await this.assertActorAuthorized(tx, params.gymId, params.actorUserId, params.targetUserId);
+    const now = new Date();
+
+    const updated = await tx.user.update({
+      where: { gymId_id: { gymId: params.gymId, id: params.targetUserId } },
+      data: {
+        suspendedAt: now,
+        suspensionReason: params.reason,
+        tokenEpoch: { increment: 1 },
+      },
+      select: { id: true, tokenEpoch: true },
+    });
+
+    const activeFamilies = await tx.refreshToken.findMany({
+      where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
+      select: { familyId: true },
+      distinct: ['familyId'],
+    });
+
+    await tx.refreshToken.updateMany({
+      where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
+      data: { revokedAt: now, revocationReason: 'ACCOUNT_SUSPENDED' },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        id: generateUuidV7(),
+        gymId: params.gymId,
+        actorUserId: params.actorUserId,
+        action: 'AUTH_ACCOUNT_SUSPENDED',
+        targetType: 'user',
+        targetId: params.targetUserId,
+        metadata: {
+          reason: params.reason,
+          newTokenEpoch: updated.tokenEpoch,
+          revokedFamilies: activeFamilies.length,
+        },
+      },
+    });
+
+    return {
+      userId: updated.id,
+      tokenEpoch: updated.tokenEpoch,
+      suspendedAt: now.toISOString(),
+      familyIds: activeFamilies.map((f) => f.familyId),
+    };
+  }
+
   async deactivateAccount(params: AccountStatusActionParams): Promise<{
     userId: string;
     tokenEpoch: number;
     isActive: boolean;
   }> {
-    if (params.actorUserId === params.targetUserId) {
-      throw new ForbiddenException({
-        errorCode: 'SELF_ACTION_FORBIDDEN',
-        message: 'Cannot deactivate your own account',
-      });
-    }
-
-    const result = await runWithTenantContext(this.prisma, params.gymId, async (tx) => {
-      await this.assertActorAuthorized(tx, params.gymId, params.actorUserId, params.targetUserId);
-      const now = new Date();
-
-      const updated = await tx.user.update({
-        where: { gymId_id: { gymId: params.gymId, id: params.targetUserId } },
-        data: {
-          isActive: false,
-          suspensionReason: params.reason,
-          tokenEpoch: { increment: 1 },
-        },
-        select: { id: true, tokenEpoch: true },
-      });
-
-      const activeFamilies = await tx.refreshToken.findMany({
-        where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
-        select: { familyId: true },
-        distinct: ['familyId'],
-      });
-
-      await tx.refreshToken.updateMany({
-        where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
-        data: { revokedAt: now, revocationReason: 'ACCOUNT_DEACTIVATED' },
-      });
-
-      await tx.auditLog.create({
-        data: {
-          id: generateUuidV7(),
-          gymId: params.gymId,
-          actorUserId: params.actorUserId,
-          action: 'AUTH_ACCOUNT_DEACTIVATED',
-          targetType: 'user',
-          targetId: params.targetUserId,
-          metadata: {
-            reason: params.reason,
-            newTokenEpoch: updated.tokenEpoch,
-            revokedFamilies: activeFamilies.length,
-          },
-        },
-      });
-
-      return {
-        userId: updated.id,
-        tokenEpoch: updated.tokenEpoch,
-        familyIds: activeFamilies.map((f) => f.familyId),
-      };
-    });
+    const result = await runWithTenantContext(this.prisma, params.gymId, (tx) =>
+      this.deactivateAccountInTx(tx, params),
+    );
 
     await this.syncRevokedTokenEpoch(
       params.gymId,
@@ -178,39 +141,111 @@ export class AccountSecurityService {
     };
   }
 
+  async deactivateAccountInTx(
+    tx: TenantTx,
+    params: AccountStatusActionParams,
+  ): Promise<{
+    userId: string;
+    tokenEpoch: number;
+    familyIds: string[];
+  }> {
+    if (params.actorUserId === params.targetUserId) {
+      throw new ForbiddenException({
+        errorCode: 'SELF_ACTION_FORBIDDEN',
+        message: 'Cannot deactivate your own account',
+      });
+    }
+
+    await this.assertActorAuthorized(tx, params.gymId, params.actorUserId, params.targetUserId);
+    const now = new Date();
+
+    const updated = await tx.user.update({
+      where: { gymId_id: { gymId: params.gymId, id: params.targetUserId } },
+      data: {
+        isActive: false,
+        suspensionReason: params.reason,
+        tokenEpoch: { increment: 1 },
+      },
+      select: { id: true, tokenEpoch: true },
+    });
+
+    const activeFamilies = await tx.refreshToken.findMany({
+      where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
+      select: { familyId: true },
+      distinct: ['familyId'],
+    });
+
+    await tx.refreshToken.updateMany({
+      where: { gymId: params.gymId, userId: params.targetUserId, revokedAt: null },
+      data: { revokedAt: now, revocationReason: 'ACCOUNT_DEACTIVATED' },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        id: generateUuidV7(),
+        gymId: params.gymId,
+        actorUserId: params.actorUserId,
+        action: 'AUTH_ACCOUNT_DEACTIVATED',
+        targetType: 'user',
+        targetId: params.targetUserId,
+        metadata: {
+          reason: params.reason,
+          newTokenEpoch: updated.tokenEpoch,
+          revokedFamilies: activeFamilies.length,
+        },
+      },
+    });
+
+    return {
+      userId: updated.id,
+      tokenEpoch: updated.tokenEpoch,
+      familyIds: activeFamilies.map((f) => f.familyId),
+    };
+  }
+
   async reactivateAccount(params: AccountStatusActionParams): Promise<{
     userId: string;
     isActive: boolean;
   }> {
-    return runWithTenantContext(this.prisma, params.gymId, async (tx) => {
-      await this.assertActorAuthorized(tx, params.gymId, params.actorUserId, params.targetUserId);
+    return runWithTenantContext(this.prisma, params.gymId, (tx) =>
+      this.reactivateAccountInTx(tx, params),
+    );
+  }
 
-      const updated = await tx.user.update({
-        where: { gymId_id: { gymId: params.gymId, id: params.targetUserId } },
-        data: {
-          isActive: true,
-          suspendedAt: null,
-          suspensionReason: null,
-          failedLoginAttempts: 0,
-          lockedUntil: null,
-        },
-        select: { id: true, isActive: true },
-      });
+  async reactivateAccountInTx(
+    tx: TenantTx,
+    params: AccountStatusActionParams,
+  ): Promise<{
+    userId: string;
+    isActive: boolean;
+  }> {
+    await this.assertActorAuthorized(tx, params.gymId, params.actorUserId, params.targetUserId);
 
-      await tx.auditLog.create({
-        data: {
-          id: generateUuidV7(),
-          gymId: params.gymId,
-          actorUserId: params.actorUserId,
-          action: 'AUTH_ACCOUNT_REACTIVATED',
-          targetType: 'user',
-          targetId: params.targetUserId,
-          metadata: { reason: params.reason },
-        },
-      });
-
-      return { userId: updated.id, isActive: updated.isActive };
+    const updated = await tx.user.update({
+      where: { gymId_id: { gymId: params.gymId, id: params.targetUserId } },
+      data: {
+        isActive: true,
+        suspendedAt: null,
+        suspensionReason: null,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+      select: { id: true, isActive: true },
     });
+
+    await tx.auditLog.create({
+      data: {
+        id: generateUuidV7(),
+        gymId: params.gymId,
+        actorUserId: params.actorUserId,
+        action: 'AUTH_ACCOUNT_REACTIVATED',
+        targetType: 'user',
+        targetId: params.targetUserId,
+        metadata: { reason: params.reason },
+      },
+    });
+
+    return { userId: updated.id, isActive: updated.isActive };
   }
 
   async syncRevokedTokenEpoch(

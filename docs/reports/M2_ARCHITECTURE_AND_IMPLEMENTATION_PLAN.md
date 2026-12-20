@@ -237,7 +237,7 @@ All tenant-owned tables below include `id UUID PRIMARY KEY` (UUIDv7), `gym_id UU
 
 1. **M2-A (Database & RLS):** M2 Prisma models, migrations, `FORCE RLS` policies, RLS isolation tests.
 2. **M2-B (Auth, `OtpProvider` & RBAC):** `OtpProvider`, Argon2id, **`EdDSA` (`Ed25519`)** JWT + rotating refresh (with 5s same-device grace + PG outage fallback), MFA, `JwtAuthGuard`, `PermissionsGuard`, `TrainerScopeGuard`, `RealtimeGateway` JWT auth. Each sub-phase (`M2-B1`–`M2-B8`) has an independent owner authorization gate.
-3. **M2-C (Member Lifecycle & Profiles):** Registration, onboarding, DPDP consents, duplicate detection, search/filter, status transitions.
+3. **M2-C (Member Lifecycle & Profiles):** Phased execution: `M2-C1` (Onboarding & Profile Foundation) -> `M2-C2` (Consent Collection & Versioning) -> `M2-C1 Activation Completion` (Adult + All 3 Mandatory Consents Gate) -> `M2-C3` (Admin/Staff Directory & Lead Intake) -> `M2-C4` (Lifecycle Transitions & Trainer Assignment) -> `M2-C5` (Frontend Integration). See [M2_C_IMPLEMENTATION_AND_AUTHORIZATION_PLAN.md](./M2_C_IMPLEMENTATION_AND_AUTHORIZATION_PLAN.md).
 4. **M2-D (Membership Engine):** Plans CRUD, activation, expiry, early renewal, upgrade/downgrade, overlap prevention.
 5. **M2-E (Payments & Offline Controls):** `PaymentProvider`, raw-body HMAC webhooks, idempotency, maker-checker offline cash/UPI, refunds, invoices.
 6. **M2-F (Frontend Experiences):** Member PWA, Admin Dashboard, Trainer Portal M2 views (`en`/`te`, Light/Dark).

@@ -1,5 +1,11 @@
-const STATIC_CACHE = 'gym-pwa-static-v1';
-const STATIC_ASSETS = ['/offline.html', '/manifest.webmanifest'];
+const STATIC_CACHE = 'gym-pwa-static-v2';
+const STATIC_ASSETS = [
+  '/offline.html',
+  '/manifest.webmanifest',
+  '/favicon.ico',
+  '/icon-192.png',
+  '/icon-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -34,19 +40,31 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never cache API calls, auth endpoints, or cross-origin private media
-  if (url.pathname.startsWith('/api/') || url.origin !== self.location.origin) {
+  // Never cache API calls, auth endpoints, authenticated /app routes, or cross-origin private media
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/auth/') ||
+    url.pathname === '/app' ||
+    url.pathname.startsWith('/app/')
+  ) {
     return;
   }
 
-  // Navigation requests: network-first with offline fallback
+  // Public navigation requests: network-first with offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.match('/offline.html')));
     return;
   }
 
-  // Static Next.js assets only
-  if (url.pathname.startsWith('/_next/static/')) {
+  // Static Next.js assets and public icons/images only
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/images/') ||
+    url.pathname === '/favicon.ico' ||
+    url.pathname === '/icon-192.png' ||
+    url.pathname === '/icon-512.png'
+  ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
