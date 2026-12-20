@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm --filter @gym/member-pwa build",
+  "buildCommand": "cd ../.. && pnpm --filter @gym/member-pwa... build",
   "outputDirectory": ".next",
   "headers": [
     {
