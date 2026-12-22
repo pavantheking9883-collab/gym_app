@@ -110,7 +110,7 @@ export default function PublicHomepage() {
     <div className="min-h-screen overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-black shadow-md shadow-yellow-500/20">
               <Dumbbell className="h-5 w-5" />
@@ -152,20 +152,20 @@ export default function PublicHomepage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 pb-16">
+      <main className="mx-auto max-w-md space-y-5 px-4 py-4 pb-16">
         {/* Direct PWA Install Banner */}
         <PwaInstallBanner />
 
-        {/* HERO + INLINE LOGIN SECTION */}
+        {/* HERO + INLINE LOGIN SECTION (Phone-First Single Column) */}
         <section className="relative overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
           <img
             src="/images/gym-hero-floor.jpg"
             alt="TFC I Gym Floor"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
           />
-          <div className="relative grid items-center gap-8 bg-gradient-to-r from-black/85 via-black/75 to-black/65 p-6 md:grid-cols-12 md:p-10">
-            {/* Left Gym Story */}
-            <div className="space-y-5 md:col-span-7">
+          <div className="relative flex flex-col gap-5 bg-gradient-to-b from-black/80 via-black/75 to-black/85 p-5">
+            {/* Gym Story */}
+            <div className="space-y-3">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/15 px-3 py-1 text-[11px] font-bold text-[var(--brand-primary)]">
                 <Sparkles className="h-3.5 w-3.5" />
                 {isTe
@@ -173,7 +173,7 @@ export default function PublicHomepage() {
                   : 'Led by Coach Shahir · 15+ Years Experience'}
               </span>
 
-              <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white md:text-5xl">
+              <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-white">
                 {isTe ? (
                   <>
                     మీ శరీరాన్ని మార్చుకోండి —{' '}
@@ -187,27 +187,27 @@ export default function PublicHomepage() {
                 )}
               </h1>
 
-              <p className="max-w-xl text-sm leading-relaxed text-neutral-300 md:text-base">
+              <p className="text-xs leading-relaxed text-neutral-300">
                 {isTe
                   ? '15+ సంవత్సరాల అనుభవం ఉన్న కోచ్ షాహిర్ అన్నయ్య ఆధ్వర్యంలో స్ట్రెంగ్త్ ట్రైనింగ్, ఫ్యాట్ లాస్ మరియు మీ బాడీ బట్టి ప్రొఫెషనల్ డైట్ ప్లాన్స్ — అన్నీ ఒకే స్మార్ట్ జిమ్ యాప్‌లో.'
                   : 'Serious strength training, fat-loss transformations, and personalized Indian diet coaching based on your exact body type — guided by Head Coach Shahir with 15+ years on the gym floor.'}
               </p>
 
-              <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 {highlights.map((item) => (
                   <div
                     key={item.label}
-                    className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm"
+                    className="rounded-xl border border-white/10 bg-white/5 p-2.5 backdrop-blur-sm"
                   >
-                    <p className="text-xl font-extrabold text-[var(--brand-primary)]">{item.value}</p>
-                    <p className="text-[11px] text-neutral-300">{item.label}</p>
+                    <p className="text-lg font-extrabold text-[var(--brand-primary)]">{item.value}</p>
+                    <p className="text-[10px] text-neutral-300">{item.label}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Right INLINE LOGIN BOX (Number + Password + Sign Up / Register below) */}
-            <div className="md:col-span-5">
+            {/* INLINE LOGIN BOX (Number + Password + Sign Up / Register below) */}
+            <div>
               <div className="rounded-2xl border border-[var(--brand-primary)]/40 bg-[var(--bg-surface)]/95 p-5 shadow-2xl shadow-black/60 backdrop-blur-md">
                 {workspaceRoute ? (
                   <div className="space-y-4 text-center">
@@ -343,8 +343,8 @@ export default function PublicHomepage() {
 
         {/* COACH SHAHIR SPOTLIGHT SECTION */}
         <section className="overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
-          <div className="grid items-center gap-6 md:grid-cols-12">
-            <div className="relative h-80 overflow-hidden bg-black md:col-span-5 md:h-full">
+          <div className="flex flex-col">
+            <div className="relative h-72 overflow-hidden bg-black">
               <img
                 src="/images/coach-shahir.jpg"
                 alt="Head Coach Shahir — 15+ Years Experience"
@@ -357,7 +357,7 @@ export default function PublicHomepage() {
               </div>
             </div>
 
-            <div className="space-y-4 p-6 md:col-span-7 md:p-8">
+            <div className="space-y-3 p-5">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)]/15 px-3 py-1 text-[11px] font-bold text-[var(--brand-primary)]">
                 <Trophy className="h-3.5 w-3.5" />
                 <span>{isTe ? 'మీ హెడ్ కోచ్ & మెంటర్' : 'Meet Your Head Coach'}</span>
@@ -391,8 +391,8 @@ export default function PublicHomepage() {
         </section>
 
         {/* PERSONALIZED NUTRITION & GALLERY */}
-        <section className="grid gap-6 md:grid-cols-12">
-          <div className="overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] md:col-span-6">
+        <section className="flex flex-col gap-4">
+          <div className="overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
             <img
               src="/images/diet-nutrition.jpg"
               alt="Personalized Indian fitness nutrition meal bowl"
@@ -413,7 +413,7 @@ export default function PublicHomepage() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] md:col-span-6">
+          <div className="overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
             <img
               src="/images/hero-athlete.jpg"
               alt="Athletic strength training at TFC I Gym"
@@ -436,7 +436,7 @@ export default function PublicHomepage() {
         </section>
 
         {/* PROGRAMS GRID */}
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="flex flex-col gap-3">
           {programs.map((prog) => (
             <div
               key={prog.title}

@@ -249,56 +249,21 @@ export default function UnifiedLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:grid lg:grid-cols-12">
-      {/* Distinct Split-Screen Editorial Visual Panel (separate art from Homepage) */}
-      <div className="relative hidden overflow-hidden bg-black lg:col-span-6 lg:flex lg:flex-col lg:justify-between lg:p-10">
-        <img
-          src="/images/login-barbell-art.jpg"
-          alt="TFC I Gym chalked hands on steel barbell"
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/60" />
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-black text-[var(--text-primary)]">
+      {/* Full-screen pull-up background photo */}
+      <img
+        src="/images/login-pullup-bg.jpg"
+        alt="TFC I Gym pull-up training"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-55"
+      />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black/90" />
 
-        <div className="relative z-10 flex items-center gap-3">
-          <Link href="/" className="text-lg font-extrabold tracking-tight text-white">
-            TFC <span className="text-[var(--brand-primary)]">I</span> GYM
-          </Link>
-        </div>
-
-        <div className="relative z-10 max-w-md space-y-3">
-          <span className="inline-block rounded-full border border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/15 px-3 py-1 text-[11px] font-bold text-[var(--brand-primary)]">
-            DISCIPLINE · STRENGTH · RESULTS
-          </span>
-          <h2 className="text-3xl font-extrabold leading-tight text-white">
-            Step Inside. <span className="text-[var(--brand-primary)]">Train With Purpose.</span>
-          </h2>
-          <p className="text-xs leading-relaxed text-neutral-300">
-            Secure unified sign-in for TFC I Gym members, trainers, front-desk staff, and management
-            — guided by Coach Shahir (15+ years experience).
-          </p>
-        </div>
-      </div>
-
-      {/* Right Auth Column */}
-      <div className="flex min-h-screen flex-col justify-center px-4 py-6 lg:col-span-6 lg:px-10">
-        <div className="mx-auto w-full max-w-md space-y-4">
-          {/* Mobile-only distinct banner image */}
-          <div className="relative h-36 overflow-hidden rounded-2xl border border-[var(--border-default)] lg:hidden">
-            <img
-              src="/images/login-barbell-art.jpg"
-              alt="TFC I Gym barbell"
-              className="h-full w-full object-cover opacity-65"
-            />
-            <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/90 via-black/30 to-transparent p-4">
-              <p className="text-sm font-extrabold text-white">
-                TFC <span className="text-[var(--brand-primary)]">I</span> — Secure Login
-              </p>
-            </div>
-          </div>
-
+      {/* Strictly Phone-First Centered App Container */}
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-6">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="text-sm font-extrabold">
-              TFC <span className="text-[var(--brand-primary)]">I</span>
+            <Link href="/" className="text-base font-extrabold tracking-tight text-white">
+              TFC <span className="text-[var(--brand-primary)]">I</span> GYM
             </Link>
             <FoundationControls
               locale={locale}
