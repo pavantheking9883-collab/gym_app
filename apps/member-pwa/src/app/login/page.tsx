@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Dumbbell } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import { FoundationControls } from '@gym/ui';
 import { useAuthSession } from '../../components/AuthSessionProvider';
 import {
   type MfaEnrollmentPayload,
@@ -19,8 +18,7 @@ import { resolveWorkspaceRouteForRoles } from '../../lib/unified-auth';
 
 export default function UnifiedLoginPage() {
   const router = useRouter();
-  const { apiBaseUrl, locale, theme, toggleLocale, toggleTheme, establishSession } =
-    useAuthSession();
+  const { apiBaseUrl, locale, establishSession } = useAuthSession();
   const t = getDictionary(locale).unifiedPwa;
 
   const [mode, setMode] = useState<'member' | 'staff'>('staff');
@@ -270,12 +268,6 @@ export default function UnifiedLoginPage() {
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back</span>
             </Link>
-            <FoundationControls
-              locale={locale}
-              theme={theme}
-              onToggleLocale={toggleLocale}
-              onToggleTheme={toggleTheme}
-            />
           </div>
 
           <div className="rounded-2xl border border-white/20 bg-black/55 p-4 shadow-2xl backdrop-blur-md">

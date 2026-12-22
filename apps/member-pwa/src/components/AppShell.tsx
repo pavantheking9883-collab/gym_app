@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Dumbbell, LogOut, Menu, ShieldAlert } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import { FoundationControls, MobileBottomSheet, SurfaceCard } from '@gym/ui';
+import { MobileBottomSheet, SurfaceCard } from '@gym/ui';
 import {
   type WorkspaceKey,
   getPermittedNavItems,
@@ -23,8 +23,7 @@ export interface AppShellProps {
 
 export function AppShell({ workspace, title, children }: AppShellProps) {
   const pathname = usePathname();
-  const { session, isRestoring, locale, theme, toggleLocale, toggleTheme, logout } =
-    useAuthSession();
+  const { session, isRestoring, locale, logout } = useAuthSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const dict = getDictionary(locale);
@@ -104,12 +103,6 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <FoundationControls
-              locale={locale}
-              theme={theme}
-              onToggleLocale={toggleLocale}
-              onToggleTheme={toggleTheme}
-            />
             {session.accessToken ? (
               <button
                 type="button"
