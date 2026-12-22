@@ -250,19 +250,19 @@ export default function UnifiedLoginPage() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-black text-[var(--text-primary)]">
-      {/* Full-screen pull-up background photo */}
+      {/* Full-screen pull-up background photo (clearly visible) */}
       <img
         src="/images/login-pullup-bg.jpg"
         alt="TFC I Gym pull-up training"
-        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-55"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-85"
       />
-      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black/90" />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/45 via-black/30 to-black/75" />
 
       {/* Strictly Phone-First Centered App Container */}
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-6">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="text-base font-extrabold tracking-tight text-white">
+            <Link href="/" className="text-base font-extrabold tracking-tight text-white drop-shadow">
               TFC <span className="text-[var(--brand-primary)]">I</span> GYM
             </Link>
             <FoundationControls
@@ -273,7 +273,8 @@ export default function UnifiedLoginPage() {
             />
           </div>
 
-          <SurfaceCard title={t.loginTitle} subtitle={t.loginSubtitle}>
+          <div className="rounded-2xl border border-white/15 bg-black/55 backdrop-blur-md">
+            <SurfaceCard title={t.loginTitle} subtitle={t.loginSubtitle}>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -620,7 +621,8 @@ export default function UnifiedLoginPage() {
               </Link>
             </p>
           </div>
-        </SurfaceCard>
+          </SurfaceCard>
+          </div>
         </div>
       </div>
     </div>
