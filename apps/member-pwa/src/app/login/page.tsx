@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Dumbbell } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
 import { FoundationControls, SurfaceCard } from '@gym/ui';
 import { useAuthSession } from '../../components/AuthSessionProvider';
@@ -455,9 +456,16 @@ export default function UnifiedLoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded bg-[var(--brand-primary)] py-2 font-bold text-black disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded bg-[var(--brand-primary)] py-2 font-bold text-black disabled:opacity-75"
                 >
-                  {t.staffLoginBtn}
+                  {submitting ? (
+                    <>
+                      <Dumbbell className="h-4 w-4 animate-spin" />
+                      <span>Signing in...</span>
+                    </>
+                  ) : (
+                    t.staffLoginBtn
+                  )}
                 </button>
               </form>
             ) : mfaStep === 'MFA_ENROLLMENT_REQUIRED' && enrollmentData ? (

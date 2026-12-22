@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Dumbbell,
   Flame,
   HeartPulse,
   Instagram,
@@ -301,9 +302,16 @@ export default function PublicHomepage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full rounded-xl bg-[var(--brand-primary)] py-2.5 text-xs font-extrabold text-black shadow-lg shadow-yellow-500/20 transition hover:brightness-110 disabled:opacity-60"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] py-2.5 text-xs font-extrabold text-black shadow-lg shadow-yellow-500/20 transition hover:brightness-110 disabled:opacity-75"
                   >
-                    {submitting ? 'Signing in...' : 'Sign In'}
+                    {submitting ? (
+                      <>
+                        <Dumbbell className="h-4 w-4 animate-spin" />
+                        <span>Signing in...</span>
+                      </>
+                    ) : (
+                      'Sign In'
+                    )}
                   </button>
                 </form>
 
