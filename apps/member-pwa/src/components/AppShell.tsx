@@ -3,7 +3,16 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Dumbbell, LogOut, Menu, ShieldAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  Dumbbell,
+  Home,
+  LogOut,
+  Menu,
+  ShieldAlert,
+  User,
+  Utensils,
+} from 'lucide-react';
 import { getDictionary } from '@gym/localization';
 import { MobileBottomSheet, SurfaceCard } from '@gym/ui';
 import {
@@ -21,6 +30,26 @@ export interface AppShellProps {
   children: React.ReactNode;
 }
 
+function renderNavIcon(key: string) {
+  switch (key) {
+    case 'home':
+    case 'dashboard':
+      return <Home className="h-4 w-4 shrink-0" />;
+    case 'workout':
+    case 'exercises':
+      return <Dumbbell className="h-4 w-4 shrink-0" />;
+    case 'nutrition':
+      return <Utensils className="h-4 w-4 shrink-0" />;
+    case 'profile':
+    case 'members':
+    case 'memberships':
+    case 'staff':
+      return <User className="h-4 w-4 shrink-0" />;
+    default:
+      return <Dumbbell className="h-4 w-4 shrink-0" />;
+  }
+}
+
 export function AppShell({ workspace, title, children }: AppShellProps) {
   const pathname = usePathname();
   const { session, isRestoring, locale, logout } = useAuthSession();
@@ -36,6 +65,22 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
     Boolean(session.accessToken) && isRoleAuthorizedForWorkspace(session.roles, workspace);
   const defaultRoute = resolveWorkspaceRouteForRoles(session.roles);
   const isSuperAdmin = session.roles.includes('SUPER_ADMIN');
+  const workspaceRoots = new Set([
+    '/app/member',
+    '/app/trainer',
+    '/app/staff',
+    '/app/admin',
+    '/app/owner',
+  ]);
+  const showBackButton = Boolean(pathname && !workspaceRoots.has(pathname));
+  const backTarget =
+    workspace === 'member'
+      ? pathname?.startsWith('/app/member/membership') ||
+        pathname?.startsWith('/app/member/attendance') ||
+        pathname?.startsWith('/app/member/payments')
+        ? '/app/member/profile'
+        : '/app/member'
+      : `/app/${workspace}`;
 
   return (
     <div className="flex min-h-screen w-full overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -61,13 +106,14 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
                 key={item.key}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition ${
+                className={`flex items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition ${
                   active
                     ? 'bg-[var(--bg-surface-elevated)] font-bold text-[var(--brand-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)] hover:text-[var(--brand-primary)]'
                 }`}
               >
-                {item.displayLabel ?? t[item.labelKey]}
+                {renderNavIcon(item.key)}
+                <span>{item.displayLabel ?? t[item.labelKey]}</span>
               </Link>
             );
           })}
@@ -88,18 +134,25 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-        {/* Shared Header */}
-        <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 px-4 py-2 backdrop-blur md:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link href="/" className="text-sm font-extrabold md:hidden">
-              TFC <span className="text-[var(--brand-primary)]">I</span>
-            </Link>
-            <span className="truncate text-sm font-semibold">{title}</span>
-            {session.roles[0] ? (
-              <span className="rounded-full border border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary)]">
-                {session.roles[0]}
-              </span>
-            ) : null}
+        {/* Shared Header — Logo + Single Name + Back Button on sub-pages */}
+        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 px-4 py-2 backdrop-blur md:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {showBackButton ? (
+              <Link
+                href={backTarget}
+                aria-label="Back"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)] text-[var(--text-primary)] transition hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            ) : (
+              <img
+                src="/images/app-logo.png"
+                alt="TFC I GYM"
+                className="h-8 w-8 shrink-0 rounded-lg bg-black object-contain md:hidden"
+              />
+            )}
+            <span className="truncate text-sm font-extrabold tracking-tight">{title}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -184,13 +237,14 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
                 key={item.key}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`min-w-0 truncate px-2 py-1.5 text-[11px] font-semibold transition ${
+                className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
                   active
-                    ? 'text-[var(--brand-primary)]'
+                    ? 'font-extrabold text-[var(--brand-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--brand-primary)]'
                 }`}
               >
-                {item.displayLabel ?? t[item.labelKey]}
+                {renderNavIcon(item.key)}
+                <span className="truncate">{item.displayLabel ?? t[item.labelKey]}</span>
               </Link>
             );
           })}

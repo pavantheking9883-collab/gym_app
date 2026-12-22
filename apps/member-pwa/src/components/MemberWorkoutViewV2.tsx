@@ -1,7 +1,17 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Flame, Pause, Play, Trophy, Volume2, VolumeX } from 'lucide-react';
+import {
+  CheckCircle2,
+  Flame,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 
 type MuscleGroup = 'Chest' | 'Back' | 'Legs' | 'Shoulders' | 'Arms' | 'Core';
 
@@ -64,11 +74,13 @@ function sendYtCommand(iframe: HTMLIFrameElement | null, func: string) {
 
 export function MemberWorkoutViewV2() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const videoContainerRef = useRef<HTMLDivElement | null>(null);
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup>('Chest');
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [streak, setStreak] = useState(5);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     try {
@@ -123,6 +135,30 @@ export function MemberWorkoutViewV2() {
     }
   }
 
+  async function handleToggleFullscreen() {
+    if (!isFullscreen) {
+      setIsFullscreen(true);
+      try {
+        await videoContainerRef.current?.requestFullscreen?.();
+      } catch {
+        // Fallback: CSS fullscreen modal overlay remains active (iOS Safari)
+      }
+    } else {
+      setIsFullscreen(false);
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.().catch(() => {});
+      }
+    }
+  }
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setIsFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
   const embedUrl = `https://www.youtube-nocookie.com/embed/${SHORT_VIDEO_ID}?enablejsapi=1&autoplay=1&mute=1&loop=1&playlist=${SHORT_VIDEO_ID}&playsinline=1&controls=0&rel=0&modestbranding=1`;
 
   return (
@@ -161,46 +197,75 @@ export function MemberWorkoutViewV2() {
         ))}
       </div>
 
-      {/* 9:16 Vertical Auto-Playing Training Video with Pause & Sound Controls */}
-      <div className="relative mx-auto w-full max-w-[270px] overflow-hidden rounded-3xl border border-[var(--brand-primary)]/45 bg-black shadow-2xl">
-        <div className="relative aspect-[9/16] w-full bg-black">
+      {/* 9:16 Vertical Auto-Playing Training Video with Pause, Sound & Fullscreen Controls */}
+      <div
+        ref={videoContainerRef}
+        className={
+          isFullscreen
+            ? 'fixed inset-0 z-50 flex items-center justify-center bg-black'
+            : 'relative mx-auto w-full max-w-[270px] overflow-hidden rounded-3xl border border-[var(--brand-primary)]/45 bg-black shadow-2xl'
+        }
+      >
+        <div
+          className={
+            isFullscreen
+              ? 'relative h-full w-full max-w-md bg-black'
+              : 'relative aspect-[9/16] w-full bg-black'
+          }
+        >
           <iframe
             ref={iframeRef}
             src={embedUrl}
             title={`${selectedMuscle} Training Video`}
-            allow="autoplay; encrypted-media; picture-in-picture"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
             className="h-full w-full border-0"
           />
 
-          {/* Overlay Controls: Play/Pause & Sound On/Off */}
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+          {/* Overlay Controls: Play/Pause, Sound On/Off & Fullscreen/Exit */}
+          <div className="absolute bottom-3 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
             <button
               type="button"
               onClick={handleTogglePlay}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)]"
+              className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/75 px-2.5 py-1.5 text-[10px] font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)]"
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               <span>{isPlaying ? 'Pause' : 'Play'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)]"
-            >
-              {isMuted ? (
-                <>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleMute}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/75 px-2.5 py-1.5 text-[10px] font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)]"
+              >
+                {isMuted ? (
                   <VolumeX className="h-3.5 w-3.5 text-rose-300" />
-                  <span>Sound Off</span>
-                </>
-              ) : (
-                <>
+                ) : (
                   <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
-                  <span>Sound On</span>
-                </>
-              )}
-            </button>
+                )}
+                <span>{isMuted ? 'Off' : 'On'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleToggleFullscreen()}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-primary)]/50 bg-black/80 px-2.5 py-1.5 text-[10px] font-bold text-[var(--brand-primary)] backdrop-blur transition hover:bg-[var(--brand-primary)] hover:text-black"
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    <span>Exit</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>Full</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>
