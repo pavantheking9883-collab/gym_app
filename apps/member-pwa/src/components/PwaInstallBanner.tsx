@@ -8,7 +8,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-export function PwaInstallBanner({ compact = false }: { compact?: boolean }) {
+export function PwaInstallBanner() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIos, setIsIos] = useState(false);
@@ -43,41 +43,27 @@ export function PwaInstallBanner({ compact = false }: { compact?: boolean }) {
     return (
       <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">
         <Sparkles className="h-3.5 w-3.5" />
-        <span>PWA App Mode Active</span>
+        <span>App Mode Active</span>
       </div>
     );
   }
 
-  if (compact) {
-    if (!deferredPrompt) return null;
-    return (
-      <button
-        type="button"
-        onClick={() => void handleInstall()}
-        className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/15 px-3 py-2 text-xs font-bold text-[var(--brand-primary)] transition hover:bg-[var(--brand-primary)]/25"
-      >
-        <Download className="h-3.5 w-3.5" />
-        <span>Install App</span>
-      </button>
-    );
-  }
-
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--brand-primary)]/35 bg-gradient-to-r from-[var(--brand-primary)]/15 via-[var(--bg-surface)] to-[var(--bg-surface-elevated)] p-4">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-black">
-          <Smartphone className="h-5 w-5" />
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--brand-primary)]/35 bg-[var(--bg-surface)] p-3.5">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-black">
+          <Smartphone className="h-4 w-4" />
         </span>
-        <div>
-          <p className="text-xs font-extrabold tracking-wide text-[var(--text-primary)]">
-            Install TFC I Gym App (Direct PWA)
+        <div className="min-w-0">
+          <p className="truncate text-xs font-extrabold text-[var(--text-primary)]">
+            Install TFC I GYM App
           </p>
           <p className="text-[11px] text-[var(--text-secondary)]">
             {installedMsg
-              ? 'Installed! Open TFC I directly from your home screen.'
+              ? 'Installed! Open directly from your home screen.'
               : isIos && !deferredPrompt
-                ? 'On iPhone/iPad: tap Share → Add to Home Screen for instant app launch.'
-                : 'Open directly from your mobile home screen — fast, sleek, and app-like.'}
+                ? 'Tap Share → Add to Home Screen.'
+                : 'Add to your home screen for instant launch.'}
           </p>
         </div>
       </div>
@@ -86,10 +72,10 @@ export function PwaInstallBanner({ compact = false }: { compact?: boolean }) {
         <button
           type="button"
           onClick={() => void handleInstall()}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-4 py-2 text-xs font-extrabold text-black shadow-lg shadow-yellow-500/20 transition hover:brightness-110"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-extrabold text-black transition hover:brightness-110"
         >
           <Download className="h-3.5 w-3.5" />
-          <span>Install &amp; Open App</span>
+          <span>Install</span>
         </button>
       ) : null}
     </div>
