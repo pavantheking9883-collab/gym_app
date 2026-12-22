@@ -11,7 +11,10 @@ import {
   Clock,
   Flame,
   HeartPulse,
+  Instagram,
   Lock,
+  Mail,
+  MessageCircle,
   Phone,
   ShieldCheck,
   Sparkles,
@@ -465,7 +468,50 @@ export default function PublicHomepage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Contact Us */}
+          <div className="space-y-2.5 border-t border-[var(--border-default)] pt-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
+              Contact Us
+            </p>
+            <div className="space-y-2">
+              <a
+                href="mailto:twentyfirstcenturyindiangym@gmail.com"
+                className="flex items-center gap-2 break-all text-xs text-[var(--text-primary)] transition hover:text-[var(--brand-primary)]"
+              >
+                <Mail className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+                <span>twentyfirstcenturyindiangym@gmail.com</span>
+              </a>
+              <a
+                href="tel:+919581215147"
+                className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] transition hover:text-[var(--brand-primary)]"
+              >
+                <Phone className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+                <span>+91 95812 15147</span>
+              </a>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <a
+                href="https://wa.me/919581215147"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>WhatsApp</span>
+              </a>
+              <a
+                href="https://instagram.com/tfcigym_official"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-pink-500/50 bg-pink-500/15 px-3 py-2 text-xs font-bold text-pink-300 transition hover:bg-pink-500/25"
+              >
+                <Instagram className="h-4 w-4" />
+                <span>Instagram</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--border-default)] pt-3">
             <Link
               href="/login"
               className="inline-flex items-center justify-center rounded-xl border border-[var(--brand-primary)]/60 bg-[var(--brand-primary)]/10 px-4 py-2.5 text-xs font-extrabold text-[var(--brand-primary)] transition hover:bg-[var(--brand-primary)]/20"
