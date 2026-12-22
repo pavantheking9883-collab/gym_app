@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Dumbbell } from 'lucide-react';
+import { ArrowLeft, Dumbbell } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
 import { FoundationControls, SurfaceCard } from '@gym/ui';
 import { useAuthSession } from '../../components/AuthSessionProvider';
@@ -262,9 +262,13 @@ export default function UnifiedLoginPage() {
       {/* Strictly Phone-First Compact Centered App Container */}
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[340px] flex-col justify-center px-3 py-5">
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Link href="/" className="text-sm font-extrabold tracking-tight text-white drop-shadow">
-              TFC <span className="text-[var(--brand-primary)]">I</span> GYM
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-3 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back</span>
             </Link>
             <FoundationControls
               locale={locale}

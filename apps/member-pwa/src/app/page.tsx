@@ -142,7 +142,7 @@ export default function PublicHomepage() {
             <img
               src="/images/app-logo.png"
               alt="TFC I GYM Logo"
-              className="h-8 w-8 shrink-0 rounded-lg border border-[var(--brand-primary)]/40 object-cover"
+              className="h-9 w-9 shrink-0 rounded-lg bg-black object-contain"
             />
             <div className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-extrabold tracking-tight text-white">
