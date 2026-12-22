@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Flame, PlayCircle, Trophy } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Flame, Pause, Play, Trophy, Volume2, VolumeX } from 'lucide-react';
 
 type MuscleGroup = 'Chest' | 'Back' | 'Legs' | 'Shoulders' | 'Arms' | 'Core';
 
@@ -12,6 +12,8 @@ interface ExerciseItem {
   reps: string;
   cue: string;
 }
+
+const SHORT_VIDEO_ID = 'QCEyV-spfn8';
 
 const MUSCLE_WORKOUTS: Record<MuscleGroup, ExerciseItem[]> = {
   Chest: [
@@ -52,10 +54,21 @@ const MUSCLE_WORKOUTS: Record<MuscleGroup, ExerciseItem[]> = {
 
 const GROUPS: MuscleGroup[] = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
 
+function sendYtCommand(iframe: HTMLIFrameElement | null, func: string) {
+  if (!iframe?.contentWindow) return;
+  iframe.contentWindow.postMessage(
+    JSON.stringify({ event: 'command', func, args: [] }),
+    '*',
+  );
+}
+
 export function MemberWorkoutViewV2() {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup>('Chest');
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [streak, setStreak] = useState(5);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(true);
 
   useEffect(() => {
     try {
@@ -89,6 +102,28 @@ export function MemberWorkoutViewV2() {
       // Ignore storage errors
     }
   }
+
+  function handleTogglePlay() {
+    if (isPlaying) {
+      sendYtCommand(iframeRef.current, 'pauseVideo');
+      setIsPlaying(false);
+    } else {
+      sendYtCommand(iframeRef.current, 'playVideo');
+      setIsPlaying(true);
+    }
+  }
+
+  function handleToggleMute() {
+    if (isMuted) {
+      sendYtCommand(iframeRef.current, 'unMute');
+      setIsMuted(false);
+    } else {
+      sendYtCommand(iframeRef.current, 'mute');
+      setIsMuted(true);
+    }
+  }
+
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${SHORT_VIDEO_ID}?enablejsapi=1&autoplay=1&mute=1&loop=1&playlist=${SHORT_VIDEO_ID}&playsinline=1&controls=0&rel=0&modestbranding=1`;
 
   return (
     <div className="mx-auto max-w-md space-y-4">
@@ -126,18 +161,47 @@ export function MemberWorkoutViewV2() {
         ))}
       </div>
 
-      {/* 9:16 Vertical Training Video Slot (Ready for Real 9:16 .mp4 Upload!) */}
-      <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-3xl border border-[var(--brand-primary)]/35 bg-black">
-        <div className="relative flex aspect-[9/16] flex-col items-center justify-center bg-gradient-to-b from-neutral-900 via-black to-neutral-950 p-5 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--brand-primary)]/20 text-[var(--brand-primary)]">
-            <PlayCircle className="h-9 w-9" />
-          </span>
-          <p className="mt-3 text-sm font-extrabold text-white">
-            {selectedMuscle} Training Video
-          </p>
-          <p className="mt-1 text-[11px] text-neutral-400">
-            9:16 vertical demo slot — Coach Shahir video will play here.
-          </p>
+      {/* 9:16 Vertical Auto-Playing Training Video with Pause & Sound Controls */}
+      <div className="relative mx-auto w-full max-w-[270px] overflow-hidden rounded-3xl border border-[var(--brand-primary)]/45 bg-black shadow-2xl">
+        <div className="relative aspect-[9/16] w-full bg-black">
+          <iframe
+            ref={iframeRef}
+            src={embedUrl}
+            title={`${selectedMuscle} Training Video`}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+
+          {/* Overlay Controls: Play/Pause & Sound On/Off */}
+          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleTogglePlay}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)]"
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              <span>{isPlaying ? 'Pause' : 'Play'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:border-[var(--brand-primary)]"
+            >
+              {isMuted ? (
+                <>
+                  <VolumeX className="h-3.5 w-3.5 text-rose-300" />
+                  <span>Sound Off</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                  <span>Sound On</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -145,7 +209,9 @@ export function MemberWorkoutViewV2() {
       {completedAll ? (
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 p-3 text-xs font-bold text-emerald-300">
           <Trophy className="h-4 w-4 shrink-0" />
-          <span>{selectedMuscle} workout completed! Streak 🔥 {streak} days!</span>
+          <span>
+            {selectedMuscle} workout completed! Streak 🔥 {streak} days!
+          </span>
         </div>
       ) : null}
 
