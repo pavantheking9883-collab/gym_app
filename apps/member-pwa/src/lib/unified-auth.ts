@@ -51,45 +51,20 @@ const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
   member: [
     { key: 'home', href: '/app/member', labelKey: 'navHome', displayLabel: 'Home' },
     {
-      key: 'membership',
-      href: '/app/member/membership',
-      requiredPermission: 'membership:read_self',
-      labelKey: 'navMembers',
-      displayLabel: 'Membership',
-    },
-    {
-      key: 'attendance',
-      href: '/app/member/attendance',
-      requiredPermission: 'attendance:read_self',
-      labelKey: 'navAttendance',
-      displayLabel: 'Attendance',
-    },
-    {
-      key: 'payments',
-      href: '/app/member/payments',
-      requiredPermission: 'payment:read_self',
-      labelKey: 'navFinancials',
-      displayLabel: 'Payments',
-    },
-    {
       key: 'workout',
       href: '/app/member/workout',
       requiredPermission: 'workout:read_self',
       labelKey: 'navWorkout',
+      displayLabel: 'Workout',
     },
     {
       key: 'nutrition',
       href: '/app/member/nutrition',
       requiredPermission: 'nutrition:read_self',
       labelKey: 'navNutrition',
+      displayLabel: 'Diet',
     },
-    {
-      key: 'trackers',
-      href: '/app/member/trackers',
-      requiredPermission: 'attendance:read_self',
-      labelKey: 'navTrackers',
-    },
-    { key: 'profile', href: '/app/member/profile', labelKey: 'navProfile' },
+    { key: 'profile', href: '/app/member/profile', labelKey: 'navProfile', displayLabel: 'Profile' },
   ],
   trainer: [
     { key: 'dashboard', href: '/app/trainer', labelKey: 'navDashboard' },

@@ -183,12 +183,8 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
     const memberNav = getPermittedNavItems('member', ROLE_PERMISSION_MATRIX.MEMBER);
     expect(memberNav.map((item) => item.href)).toEqual([
       '/app/member',
-      '/app/member/membership',
-      '/app/member/attendance',
-      '/app/member/payments',
       '/app/member/workout',
       '/app/member/nutrition',
-      '/app/member/trackers',
       '/app/member/profile',
     ]);
 
