@@ -486,3 +486,271 @@ export interface AccountActivationResponseDto {
   requiresMfaEnrollment: boolean;
   message: string;
 }
+
+// ============================================================================
+// M3: Membership Management, QR Attendance & Payment Management DTOs
+// ============================================================================
+
+export type PlanDurationType = 'CALENDAR_MONTHS' | 'FIXED_DAYS';
+
+export type MembershipSubscriptionStatus =
+  | 'PENDING_PAYMENT'
+  | 'UPCOMING'
+  | 'ACTIVE'
+  | 'EXPIRING'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'SUSPENDED'
+  | 'REFUNDED';
+
+export type FreezeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export type AttendanceCheckInMethod = 'QR_SCAN' | 'STAFF_ASSIST' | 'MANUAL_CORRECTION';
+
+export type AttendanceRecordStatus = 'CHECKED_IN' | 'CHECKED_OUT' | 'VOIDED_BY_CORRECTION';
+
+export type PaymentOrderType = 'NEW_PURCHASE' | 'RENEWAL' | 'UPGRADE';
+
+export type PaymentOrderStatus =
+  | 'CREATED'
+  | 'PENDING'
+  | 'PAID'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'CANCELLED';
+
+export type PaymentMethodType =
+  | 'MANUAL_UPI'
+  | 'RAZORPAY'
+  | 'CASHFREE'
+  | 'CASH'
+  | 'OTHER_APPROVED_OFFLINE_METHODS';
+
+export type ManualUpiSubmissionStatus =
+  | 'INITIATED'
+  | 'SUBMITTED'
+  | 'PENDING_VERIFICATION'
+  | 'PARTIAL_PAYMENT_REVIEW'
+  | 'EXCESS_PAYMENT_REVIEW'
+  | 'NEEDS_INFORMATION'
+  | 'FLAGGED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export type RefundStatus =
+  | 'REQUESTED'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'INITIATED'
+  | 'PROCESSING'
+  | 'REFUNDED'
+  | 'PARTIALLY_REFUNDED'
+  | 'REJECTED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export interface MembershipPlanDto {
+  id: string;
+  gymId: string;
+  branchId: string | null;
+  nameEn: string;
+  nameTe: string;
+  descriptionEn: string | null;
+  descriptionTe: string | null;
+  durationType: PlanDurationType;
+  durationValue: number;
+  pricePaise: number;
+  promoPricePaise: number | null;
+  effectiveFrom: string | null;
+  effectiveUntil: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MembershipSubscriptionDto {
+  id: string;
+  gymId: string;
+  memberId: string;
+  memberCode?: string;
+  memberName?: string;
+  planId: string;
+  planNameEn: string;
+  planNameTe: string;
+  durationType: PlanDurationType;
+  durationValue: number;
+  status: MembershipSubscriptionStatus;
+  startsAt: string;
+  endsAtExclusive: string;
+  netPaidPaise: number;
+  renewedFromSubscriptionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MembershipHistoryDto {
+  id: string;
+  subscriptionId: string;
+  eventType: string;
+  fromStatus: MembershipSubscriptionStatus | null;
+  toStatus: MembershipSubscriptionStatus | null;
+  oldPlanId: string | null;
+  newPlanId: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface FreezeRequestDto {
+  id: string;
+  gymId: string;
+  memberId: string;
+  memberCode?: string;
+  memberName?: string;
+  subscriptionId: string;
+  startDate: string;
+  endDate: string;
+  freezeDays: number;
+  reason: string;
+  status: FreezeRequestStatus;
+  decisionReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface AttendanceQrTokenDto {
+  token: string;
+  memberCode: string;
+  expiresAt: string;
+  ttlSeconds: number;
+}
+
+export interface AttendanceRecordDto {
+  id: string;
+  gymId: string;
+  memberId: string;
+  memberCode?: string;
+  memberName?: string;
+  subscriptionId: string | null;
+  attendanceDate: string;
+  status: AttendanceRecordStatus;
+  method: AttendanceCheckInMethod;
+  checkedInAt: string;
+  checkedOutAt: string | null;
+  correctedFromId: string | null;
+  correctionReason: string | null;
+  notes: string | null;
+}
+
+export interface AttendanceScanResultDto {
+  action: 'CHECKED_IN' | 'CHECKED_OUT';
+  record: AttendanceRecordDto;
+  memberName: string;
+  memberCode: string;
+  membershipValidUntil: string | null;
+}
+
+export interface AttendanceSummaryDto {
+  month: string;
+  totalVisits: number;
+  activeCheckIns: number;
+  lastCheckInAt: string | null;
+}
+
+export interface GymUpiConfigDto {
+  id: string;
+  gymId: string;
+  businessDisplayName: string;
+  upiVpa: string;
+  qrMediaObjectKey: string;
+  whatsappNumber: string;
+  isActive: boolean;
+  effectiveFrom: string;
+}
+
+export interface PaymentOrderDto {
+  id: string;
+  gymId: string;
+  memberId: string;
+  memberCode?: string;
+  memberName?: string;
+  planId: string;
+  planNameEn: string;
+  subscriptionId: string | null;
+  orderType: PaymentOrderType;
+  status: PaymentOrderStatus;
+  payableAmountPaise: number;
+  verifiedAmountPaise: number;
+  remainingDuePaise: number;
+  excessAmountPaise: number;
+  refundedAmountPaise: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManualUpiSubmissionDto {
+  id: string;
+  gymId: string;
+  memberId: string;
+  memberCode?: string;
+  memberName?: string;
+  orderId: string;
+  submissionCode: string;
+  payableAmountPaise: number;
+  submittedAmountPaise: number;
+  verifiedAmountPaise: number;
+  utrReference: string;
+  paidAt: string;
+  screenshotObjectKey: string | null;
+  status: ManualUpiSubmissionStatus;
+  resolutionType: string | null;
+  rejectionReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface OrdinaryReceiptDto {
+  id: string;
+  receiptNumber: string;
+  orderId: string;
+  memberId: string;
+  memberCode?: string;
+  memberName?: string;
+  amountReceivedPaise: number;
+  paymentMethod: PaymentMethodType;
+  paymentReference: string;
+  gstRegistrationStatus: 'UNREGISTERED' | 'REGISTERED';
+  taxPaise: number;
+  receiptType: 'ORDINARY_RECEIPT';
+  issuedAt: string;
+}
+
+export interface RefundRecordDto {
+  id: string;
+  gymId: string;
+  transactionId: string;
+  amountPaise: number;
+  status: RefundStatus;
+  reason: string;
+  payoutUtr: string | null;
+  requestedByUserId: string;
+  approvedAt: string | null;
+  settledAt: string | null;
+  createdAt: string;
+}
+
+export interface RevenueReportDto {
+  from: string;
+  to: string;
+  totalVerifiedPaise: number;
+  totalRefundedPaise: number;
+  netRevenuePaise: number;
+  totalOutstandingDuePaise: number;
+  byPlan: Array<{
+    planId: string;
+    planNameEn: string;
+    orderCount: number;
+    verifiedPaise: number;
+  }>;
+}

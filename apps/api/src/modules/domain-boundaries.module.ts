@@ -12,6 +12,12 @@ import { RedisService } from '../infra/redis.service';
 import { WorkoutMediaStorageService } from './workouts/workout-storage.service';
 import { ExercisesService } from './workouts/exercises.service';
 import { ExercisesController } from './workouts/exercises.controller';
+import { MembershipsController } from './memberships/memberships.controller';
+import { MembershipsService } from './memberships/memberships.service';
+import { AttendanceController } from './attendance/attendance.controller';
+import { AttendanceService } from './attendance/attendance.service';
+import { BillingController } from './billing/billing.controller';
+import { BillingService } from './billing/billing.service';
 import { AccountSecurityService } from './identity/account-security.service';
 import { PasswordHashService } from './identity/crypto/password-hash.service';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
@@ -146,13 +152,28 @@ export class IdentityModule {}
 @Module({})
 export class TenancyModule {}
 
-@Module({})
+@Module({
+  imports: [ConfigModule, IdentityModule],
+  controllers: [MembershipsController],
+  providers: [PrismaService, MembershipsService],
+  exports: [MembershipsService],
+})
 export class MembershipModule {}
 
-@Module({})
+@Module({
+  imports: [ConfigModule, IdentityModule, MembershipModule],
+  controllers: [BillingController],
+  providers: [PrismaService, BillingService],
+  exports: [BillingService],
+})
 export class BillingModule {}
 
-@Module({})
+@Module({
+  imports: [ConfigModule, IdentityModule],
+  controllers: [AttendanceController],
+  providers: [PrismaService, AttendanceService],
+  exports: [AttendanceService],
+})
 export class AttendanceModule {}
 
 @Module({

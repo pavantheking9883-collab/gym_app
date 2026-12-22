@@ -53,14 +53,15 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
     const ownerNav = getPermittedNavItems('owner', ROLE_PERMISSION_MATRIX.GYM_OWNER);
     expect(ownerNav.map((i) => i.key)).toEqual([
       'dashboard',
-      'members',
+      'memberships',
+      'attendance',
       'staff',
       'financials',
       'settings',
     ]);
 
-    const restrictedOwnerNav = getPermittedNavItems('owner', ['member:read']);
-    expect(restrictedOwnerNav.map((i) => i.key)).toEqual(['dashboard', 'members']);
+    const restrictedOwnerNav = getPermittedNavItems('owner', ['membership:read']);
+    expect(restrictedOwnerNav.map((i) => i.key)).toEqual(['dashboard', 'memberships']);
   });
 
   it('provides English and Telugu translations with explicit placeholder labels for public homepage', () => {
@@ -182,6 +183,9 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
     const memberNav = getPermittedNavItems('member', ROLE_PERMISSION_MATRIX.MEMBER);
     expect(memberNav.map((item) => item.href)).toEqual([
       '/app/member',
+      '/app/member/membership',
+      '/app/member/attendance',
+      '/app/member/payments',
       '/app/member/workout',
       '/app/member/nutrition',
       '/app/member/trackers',

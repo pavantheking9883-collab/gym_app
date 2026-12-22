@@ -50,6 +50,24 @@ const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
   member: [
     { key: 'home', href: '/app/member', labelKey: 'navHome' },
     {
+      key: 'membership',
+      href: '/app/member/membership',
+      requiredPermission: 'membership:read_self',
+      labelKey: 'navMembers',
+    },
+    {
+      key: 'attendance',
+      href: '/app/member/attendance',
+      requiredPermission: 'attendance:read_self',
+      labelKey: 'navAttendance',
+    },
+    {
+      key: 'payments',
+      href: '/app/member/payments',
+      requiredPermission: 'payment:read_self',
+      labelKey: 'navFinancials',
+    },
+    {
       key: 'workout',
       href: '/app/member/workout',
       requiredPermission: 'workout:read_self',
@@ -106,7 +124,7 @@ const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
     },
     {
       key: 'attendance',
-      href: '/app/staff#attendance',
+      href: '/app/staff/attendance',
       requiredPermission: 'attendance:checkin_assist',
       labelKey: 'navAttendance',
     },
@@ -114,16 +132,22 @@ const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
   admin: [
     { key: 'dashboard', href: '/app/admin', labelKey: 'navDashboard' },
     {
-      key: 'members',
-      href: '/app/admin#members',
-      requiredPermission: 'member:read',
+      key: 'memberships',
+      href: '/app/admin/memberships',
+      requiredPermission: 'membership:read',
       labelKey: 'navMembers',
     },
     {
       key: 'attendance',
-      href: '/app/admin#attendance',
+      href: '/app/admin/attendance',
       requiredPermission: 'attendance:read',
       labelKey: 'navAttendance',
+    },
+    {
+      key: 'payments',
+      href: '/app/admin/payments',
+      requiredPermission: 'payment:verify',
+      labelKey: 'navFinancials',
     },
     {
       key: 'staff',
@@ -135,10 +159,16 @@ const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
   owner: [
     { key: 'dashboard', href: '/app/owner', labelKey: 'navDashboard' },
     {
-      key: 'members',
-      href: '/app/owner#members',
-      requiredPermission: 'member:read',
+      key: 'memberships',
+      href: '/app/owner/memberships',
+      requiredPermission: 'membership:read',
       labelKey: 'navMembers',
+    },
+    {
+      key: 'attendance',
+      href: '/app/owner/attendance',
+      requiredPermission: 'attendance:read',
+      labelKey: 'navAttendance',
     },
     {
       key: 'staff',
@@ -148,7 +178,7 @@ const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
     },
     {
       key: 'financials',
-      href: '/app/owner#financials',
+      href: '/app/owner/payments',
       requiredPermission: 'report:read_financial',
       labelKey: 'navFinancials',
     },

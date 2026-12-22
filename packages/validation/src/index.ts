@@ -489,3 +489,147 @@ export type RejectRegistrationInput = z.infer<typeof rejectRegistrationSchema>;
 export type SuspendRegistrationInput = z.infer<typeof suspendRegistrationSchema>;
 export type ApproveRegistrationInput = z.infer<typeof approveRegistrationSchema>;
 export type ActivateAccountInput = z.infer<typeof activateAccountSchema>;
+
+// ============================================================================
+// M3: Membership Management, QR Attendance & Payment Management Schemas
+// ============================================================================
+
+export const planDurationTypeSchema = z.enum(['CALENDAR_MONTHS', 'FIXED_DAYS']);
+
+export const createMembershipPlanSchema = z
+  .object({
+    nameEn: z.string().trim().min(2).max(150),
+    nameTe: z.string().trim().min(2).max(150).optional(),
+    descriptionEn: z.string().trim().max(1000).nullable().optional(),
+    descriptionTe: z.string().trim().max(1000).nullable().optional(),
+    durationType: planDurationTypeSchema,
+    durationValue: z.coerce.number().int().min(1).max(3650),
+    pricePaise: z.coerce.number().int().min(100).max(100_000_000),
+    promoPricePaise: z.coerce.number().int().min(100).max(100_000_000).nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+export const updateMembershipPlanSchema = createMembershipPlanSchema.partial().strict();
+
+export const createMembershipOrderSchema = z
+  .object({
+    planId: z.string().uuid(),
+    orderType: z.enum(['NEW_PURCHASE', 'RENEWAL', 'UPGRADE']).default('NEW_PURCHASE'),
+    idempotencyKey: z.string().trim().min(8).max(128),
+  })
+  .strict();
+
+export const createFreezeRequestSchema = z
+  .object({
+    subscriptionId: z.string().uuid(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+
+export const decideFreezeRequestSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    decisionReason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export const attendanceScanSchema = z
+  .object({
+    qrToken: z.string().trim().min(20).max(2048),
+    mode: z.enum(['CHECK_IN', 'CHECK_OUT', 'AUTO']).default('AUTO'),
+  })
+  .strict();
+
+export const attendanceStaffAssistSchema = z
+  .object({
+    memberCode: z.string().trim().min(2).max(40),
+    mode: z.enum(['CHECK_IN', 'CHECK_OUT']).default('CHECK_IN'),
+    notes: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
+export const attendanceCorrectionSchema = z
+  .object({
+    recordId: z.string().uuid(),
+    checkedInAt: z.string().datetime(),
+    checkedOutAt: z.string().datetime().nullable().optional(),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+
+export const upsertGymUpiConfigSchema = z
+  .object({
+    businessDisplayName: z.string().trim().min(2).max(150),
+    upiVpa: z
+      .string()
+      .trim()
+      .min(3)
+      .max(120)
+      .regex(/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/, 'Invalid UPI VPA format'),
+    qrMediaObjectKey: z.string().trim().min(1).max(255),
+    whatsappNumber: z.string().trim().min(8).max(20),
+  })
+  .strict();
+
+export const submitManualUpiSchema = z
+  .object({
+    orderId: z.string().uuid(),
+    submittedAmountPaise: z.coerce.number().int().min(100).max(100_000_000),
+    utrReference: z
+      .string()
+      .trim()
+      .min(6)
+      .max(64)
+      .regex(/^[A-Za-z0-9-]+$/, 'UTR must be alphanumeric'),
+    paidAt: z.string().datetime(),
+    screenshotObjectKey: z.string().trim().max(255).nullable().optional(),
+  })
+  .strict();
+
+export const verifyManualUpiSchema = z
+  .object({
+    decision: z.enum(['APPROVE', 'REJECT', 'NEEDS_INFORMATION']),
+    verifiedAmountPaise: z.coerce.number().int().min(0).max(100_000_000).optional(),
+    bankReference: z.string().trim().min(4).max(128).optional(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const requestRefundSchema = z
+  .object({
+    transactionId: z.string().uuid(),
+    amountPaise: z.coerce.number().int().min(100).max(100_000_000),
+    reason: z.string().trim().min(5).max(500),
+    idempotencyKey: z.string().trim().min(8).max(128),
+  })
+  .strict();
+
+export const decideRefundSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED', 'REFUNDED']),
+    payoutUtr: z
+      .string()
+      .trim()
+      .min(6)
+      .max(64)
+      .regex(/^[A-Za-z0-9-]+$/, 'Payout UTR must be alphanumeric')
+      .optional(),
+  })
+  .strict();
+
+export type CreateMembershipPlanInput = z.infer<typeof createMembershipPlanSchema>;
+export type UpdateMembershipPlanInput = z.infer<typeof updateMembershipPlanSchema>;
+export type CreateMembershipOrderInput = z.infer<typeof createMembershipOrderSchema>;
+export type CreateFreezeRequestInput = z.infer<typeof createFreezeRequestSchema>;
+export type DecideFreezeRequestInput = z.infer<typeof decideFreezeRequestSchema>;
+export type AttendanceScanInput = z.infer<typeof attendanceScanSchema>;
+export type AttendanceStaffAssistInput = z.infer<typeof attendanceStaffAssistSchema>;
+export type AttendanceCorrectionInput = z.infer<typeof attendanceCorrectionSchema>;
+export type UpsertGymUpiConfigInput = z.infer<typeof upsertGymUpiConfigSchema>;
+export type SubmitManualUpiInput = z.infer<typeof submitManualUpiSchema>;
+export type VerifyManualUpiInput = z.infer<typeof verifyManualUpiSchema>;
+export type RequestRefundInput = z.infer<typeof requestRefundSchema>;
+export type DecideRefundInput = z.infer<typeof decideRefundSchema>;

@@ -183,6 +183,10 @@ model Gym {
   memberPersonalRecords   MemberPersonalRecord[]
   registrationRequests    RegistrationRequest[]
   activationInvitations   AccountActivationInvitation[]
+  freezeRequests          MembershipFreezeRequest[]
+  attendanceRecords       AttendanceRecord[]
+  attendanceQrNonces      AttendanceQrNonce[]
+  receiptSequence         GymReceiptSequence?
 
   @@map("gyms")
 }
@@ -491,6 +495,9 @@ model MemberProfile {
   workoutAssignments   MemberWorkoutAssignment[]
   workoutSessions      WorkoutSession[]
   personalRecords      MemberPersonalRecord[]
+  freezeRequests       MembershipFreezeRequest[]
+  attendanceRecords    AttendanceRecord[]
+  attendanceQrNonces   AttendanceQrNonce[]
 
   @@unique([gymId, id])
   @@unique([gymId, userId])
@@ -622,6 +629,8 @@ model MembershipSubscription {
   renewedTo     MembershipSubscription[] @relation("RenewalChain")
   history       MembershipHistory[]
   paymentOrders PaymentOrder[]
+  freezeRequests MembershipFreezeRequest[]
+  attendanceRecords AttendanceRecord[]
 
   @@unique([gymId, id])
   @@index([gymId, memberId, status])
@@ -1180,4 +1189,109 @@ model AccountActivationInvitation {
   @@index([gymId, registrationRequestId, createdAt(sort: Desc)])
   @@index([gymId, deliveryStatus])
   @@map("account_activation_invitations")
+}
+
+// ============================================================================
+// M3: Membership Freeze Requests, QR Attendance & Receipt Sequences
+// ============================================================================
+
+enum FreezeRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum AttendanceCheckInMethod {
+  QR_SCAN
+  STAFF_ASSIST
+  MANUAL_CORRECTION
+}
+
+enum AttendanceRecordStatus {
+  CHECKED_IN
+  CHECKED_OUT
+  VOIDED_BY_CORRECTION
+}
+
+model MembershipFreezeRequest {
+  id                String              @id @db.Uuid
+  gymId             String              @map("gym_id") @db.Uuid
+  memberId          String              @map("member_id") @db.Uuid
+  subscriptionId    String              @map("subscription_id") @db.Uuid
+  startDate         DateTime            @map("start_date") @db.Date
+  endDate           DateTime            @map("end_date") @db.Date
+  freezeDays        Int                 @map("freeze_days")
+  reason            String              @db.Text
+  status            FreezeRequestStatus @default(PENDING)
+  requestedByUserId String              @map("requested_by_user_id") @db.Uuid
+  reviewedByUserId  String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt        DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  decisionReason    String?             @map("decision_reason") @db.Text
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym          Gym                    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member       MemberProfile          @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  subscription MembershipSubscription @relation(fields: [gymId, subscriptionId], references: [gymId, id], onDelete: Cascade)
+
+  @@unique([gymId, id])
+  @@index([gymId, status, createdAt(sort: Desc)])
+  @@index([gymId, memberId, status])
+  @@index([gymId, subscriptionId])
+  @@map("membership_freeze_requests")
+}
+
+model AttendanceRecord {
+  id               String                  @id @db.Uuid
+  gymId            String                  @map("gym_id") @db.Uuid
+  memberId         String                  @map("member_id") @db.Uuid
+  subscriptionId   String?                 @map("subscription_id") @db.Uuid
+  attendanceDate   DateTime                @map("attendance_date") @db.Date
+  status           AttendanceRecordStatus  @default(CHECKED_IN)
+  method           AttendanceCheckInMethod @default(QR_SCAN)
+  checkedInAt      DateTime                @map("checked_in_at") @db.Timestamptz(6)
+  checkedOutAt     DateTime?               @map("checked_out_at") @db.Timestamptz(6)
+  recordedByUserId String                  @map("recorded_by_user_id") @db.Uuid
+  correctedFromId  String?                 @map("corrected_from_id") @db.Uuid
+  correctionReason String?                 @map("correction_reason") @db.Text
+  notes            String?                 @db.Text
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym          Gym                     @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member       MemberProfile           @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  subscription MembershipSubscription? @relation(fields: [gymId, subscriptionId], references: [gymId, id], onDelete: NoAction)
+
+  @@unique([gymId, id])
+  @@index([gymId, attendanceDate, status])
+  @@index([gymId, memberId, checkedInAt(sort: Desc)])
+  @@map("attendance_records")
+}
+
+model AttendanceQrNonce {
+  id         String    @id @db.Uuid
+  gymId      String    @map("gym_id") @db.Uuid
+  memberId   String    @map("member_id") @db.Uuid
+  nonceHash  String    @map("nonce_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime  @default(now()) @map("consumed_at") @db.Timestamptz(6)
+
+  gym    Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member MemberProfile @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+
+  @@unique([gymId, nonceHash])
+  @@index([gymId, expiresAt])
+  @@map("attendance_qr_nonces")
+}
+
+model GymReceiptSequence {
+  gymId        String   @id @map("gym_id") @db.Uuid
+  prefix       String   @default("RCPT") @db.VarChar(16)
+  lastSequence Int      @default(0) @map("last_sequence")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@map("gym_receipt_sequences")
 }
