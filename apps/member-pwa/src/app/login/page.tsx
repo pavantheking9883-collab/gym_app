@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Dumbbell } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import { FoundationControls, SurfaceCard } from '@gym/ui';
+import { FoundationControls } from '@gym/ui';
 import { useAuthSession } from '../../components/AuthSessionProvider';
 import {
   type MfaEnrollmentPayload,
@@ -278,8 +278,11 @@ export default function UnifiedLoginPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-white/20 bg-black/50 shadow-2xl backdrop-blur-sm">
-            <SurfaceCard title={t.loginTitle} subtitle={t.loginSubtitle}>
+          <div className="rounded-2xl border border-white/20 bg-black/55 p-4 shadow-2xl backdrop-blur-md">
+            <div className="mb-3">
+              <h1 className="text-base font-extrabold text-white">{t.loginTitle}</h1>
+              <p className="text-[11px] text-neutral-300">{t.loginSubtitle}</p>
+            </div>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -633,7 +636,6 @@ export default function UnifiedLoginPage() {
               </Link>
             </p>
           </div>
-          </SurfaceCard>
           </div>
         </div>
       </div>
