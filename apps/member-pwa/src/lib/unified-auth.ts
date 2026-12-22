@@ -6,6 +6,7 @@ export interface WorkspaceNavItem {
   key: string;
   href: string;
   requiredPermission?: PermissionKey;
+  displayLabel?: string;
   labelKey:
     | 'navHome'
     | 'navWorkout'
@@ -48,24 +49,27 @@ export function isRoleAuthorizedForWorkspace(
 
 const WORKSPACE_NAV_ITEMS: Record<WorkspaceKey, WorkspaceNavItem[]> = {
   member: [
-    { key: 'home', href: '/app/member', labelKey: 'navHome' },
+    { key: 'home', href: '/app/member', labelKey: 'navHome', displayLabel: 'Home' },
     {
       key: 'membership',
       href: '/app/member/membership',
       requiredPermission: 'membership:read_self',
       labelKey: 'navMembers',
+      displayLabel: 'Membership',
     },
     {
       key: 'attendance',
       href: '/app/member/attendance',
       requiredPermission: 'attendance:read_self',
       labelKey: 'navAttendance',
+      displayLabel: 'Attendance',
     },
     {
       key: 'payments',
       href: '/app/member/payments',
       requiredPermission: 'payment:read_self',
       labelKey: 'navFinancials',
+      displayLabel: 'Payments',
     },
     {
       key: 'workout',

@@ -68,7 +68,7 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)] hover:text-[var(--brand-primary)]'
                 }`}
               >
-                {t[item.labelKey]}
+                {item.displayLabel ?? t[item.labelKey]}
               </Link>
             );
           })}
@@ -197,7 +197,7 @@ export function AppShell({ workspace, title, children }: AppShellProps) {
                     : 'text-[var(--text-secondary)] hover:text-[var(--brand-primary)]'
                 }`}
               >
-                {t[item.labelKey]}
+                {item.displayLabel ?? t[item.labelKey]}
               </Link>
             );
           })}
