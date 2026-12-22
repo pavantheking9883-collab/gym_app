@@ -23,8 +23,6 @@ interface ExerciseItem {
   cue: string;
 }
 
-const SHORT_VIDEO_ID = 'QCEyV-spfn8';
-
 const MUSCLE_WORKOUTS: Record<MuscleGroup, ExerciseItem[]> = {
   Chest: [
     { id: 'c1', name: 'Flat Barbell Bench Press', sets: '4', reps: '8–10', cue: 'Retract shoulder blades, control the lowering.' },
@@ -64,16 +62,8 @@ const MUSCLE_WORKOUTS: Record<MuscleGroup, ExerciseItem[]> = {
 
 const GROUPS: MuscleGroup[] = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
 
-function sendYtCommand(iframe: HTMLIFrameElement | null, func: string) {
-  if (!iframe?.contentWindow) return;
-  iframe.contentWindow.postMessage(
-    JSON.stringify({ event: 'command', func, args: [] }),
-    '*',
-  );
-}
-
 export function MemberWorkoutViewV2() {
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoContainerRef = useRef<HTMLDivElement | null>(null);
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup>('Chest');
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -96,6 +86,14 @@ export function MemberWorkoutViewV2() {
     }
   }, []);
 
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setIsFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
   const exercises = MUSCLE_WORKOUTS[selectedMuscle];
   const doneCount = exercises.filter((e) => checks[e.id]).length;
   const pct = Math.round((doneCount / exercises.length) * 100);
@@ -116,23 +114,22 @@ export function MemberWorkoutViewV2() {
   }
 
   function handleTogglePlay() {
-    if (isPlaying) {
-      sendYtCommand(iframeRef.current, 'pauseVideo');
-      setIsPlaying(false);
-    } else {
-      sendYtCommand(iframeRef.current, 'playVideo');
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play();
       setIsPlaying(true);
+    } else {
+      el.pause();
+      setIsPlaying(false);
     }
   }
 
   function handleToggleMute() {
-    if (isMuted) {
-      sendYtCommand(iframeRef.current, 'unMute');
-      setIsMuted(false);
-    } else {
-      sendYtCommand(iframeRef.current, 'mute');
-      setIsMuted(true);
-    }
+    const el = videoRef.current;
+    if (!el) return;
+    el.muted = !el.muted;
+    setIsMuted(el.muted);
   }
 
   async function handleToggleFullscreen() {
@@ -150,16 +147,6 @@ export function MemberWorkoutViewV2() {
       }
     }
   }
-
-  useEffect(() => {
-    const onFsChange = () => {
-      if (!document.fullscreenElement) setIsFullscreen(false);
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${SHORT_VIDEO_ID}?enablejsapi=1&autoplay=1&mute=1&loop=1&playlist=${SHORT_VIDEO_ID}&playsinline=1&controls=0&rel=0&modestbranding=1`;
 
   return (
     <div className="mx-auto max-w-md space-y-4">
@@ -197,7 +184,7 @@ export function MemberWorkoutViewV2() {
         ))}
       </div>
 
-      {/* 9:16 Vertical Auto-Playing Training Video with Pause, Sound & Fullscreen Controls */}
+      {/* Native 9:16 Auto-Playing Workout Video with Play/Pause, Sound & Fullscreen/Exit Controls */}
       <div
         ref={videoContainerRef}
         className={
@@ -209,20 +196,23 @@ export function MemberWorkoutViewV2() {
         <div
           className={
             isFullscreen
-              ? 'relative h-full w-full max-w-md bg-black'
+              ? 'relative flex h-full w-full max-w-md items-center justify-center bg-black'
               : 'relative aspect-[9/16] w-full bg-black'
           }
         >
-          <iframe
-            ref={iframeRef}
-            src={embedUrl}
-            title={`${selectedMuscle} Training Video`}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-            className="h-full w-full border-0"
+          <video
+            ref={videoRef}
+            src="/videos/workout-demo.mp4"
+            autoPlay
+            loop
+            muted={isMuted}
+            playsInline
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            className="h-full w-full object-cover"
           />
 
-          {/* Overlay Controls: Play/Pause, Sound On/Off & Fullscreen/Exit */}
+          {/* Overlay Controls */}
           <div className="absolute bottom-3 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
             <button
               type="button"
