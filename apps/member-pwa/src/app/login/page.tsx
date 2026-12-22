@@ -250,19 +250,19 @@ export default function UnifiedLoginPage() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-black text-[var(--text-primary)]">
-      {/* Full-screen pull-up background photo (clearly visible) */}
+      {/* Full-screen pull-up background photo (crystal clear) */}
       <img
         src="/images/login-pullup-bg.jpg"
         alt="TFC I Gym pull-up training"
-        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-85"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-100"
       />
-      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/45 via-black/30 to-black/75" />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/60" />
 
-      {/* Strictly Phone-First Centered App Container */}
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-6">
-        <div className="space-y-4">
+      {/* Strictly Phone-First Compact Centered App Container */}
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[340px] flex-col justify-center px-3 py-5">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Link href="/" className="text-base font-extrabold tracking-tight text-white drop-shadow">
+            <Link href="/" className="text-sm font-extrabold tracking-tight text-white drop-shadow">
               TFC <span className="text-[var(--brand-primary)]">I</span> GYM
             </Link>
             <FoundationControls
@@ -273,7 +273,7 @@ export default function UnifiedLoginPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-white/15 bg-black/55 backdrop-blur-md">
+          <div className="rounded-2xl border border-white/20 bg-black/50 shadow-2xl backdrop-blur-sm">
             <SurfaceCard title={t.loginTitle} subtitle={t.loginSubtitle}>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2">

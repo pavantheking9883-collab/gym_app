@@ -99,35 +99,58 @@ export default function PublicHomepage() {
   const programs = [
     {
       icon: <Flame className="h-5 w-5 text-[var(--brand-primary)]" />,
+      image: '/images/gym-hero-floor.jpg',
       title: 'Strength & Hypertrophy',
       desc: stripPlaceholder(t.strengthModeBody),
+      points: [
+        'Compound barbell & dumbbell progressions',
+        'Custom weekly splits (Push/Pull/Legs or Upper/Lower)',
+        'Strict form correction & strength tracking',
+      ],
     },
     {
       icon: <Apple className="h-5 w-5 text-[var(--brand-primary)]" />,
+      image: '/images/diet-nutrition.jpg',
       title: 'Body-Type Diet Nutrition',
       desc: 'Customized Indian nutrition plans tailored to your body type, metabolism, and daily routine — fat loss or lean muscle gain without crash diets.',
+      points: [
+        'Personal calories & protein targets for your body',
+        'Simple home-cooked Indian meals (veg & non-veg)',
+        'Monthly diet tweaks as your physique improves',
+      ],
     },
     {
       icon: <HeartPulse className="h-5 w-5 text-[var(--brand-primary)]" />,
+      image: '/images/hero-athlete.jpg',
       title: 'Fat Loss & Recovery',
       desc: stripPlaceholder(t.recoveryModeBody),
+      points: [
+        'Sustainable cardio & metabolic conditioning',
+        'Mobility warm-ups & posture improvement',
+        'Injury-safe recovery for beginners & returnees',
+      ],
     },
   ];
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-black text-[var(--text-primary)]">
-      {/* Compact Single-Row Sticky Header */}
+      {/* Compact Single-Row Sticky Header with Full Form */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-black/90 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-md items-center justify-between gap-2 px-4">
-          <Link href="/" className="flex min-w-0 items-center gap-2">
+        <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-2 px-4">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5">
             <img
               src="/images/app-logo.png"
               alt="TFC I GYM Logo"
-              className="h-7 w-7 shrink-0 rounded-lg border border-[var(--brand-primary)]/40 object-cover"
+              className="h-8 w-8 shrink-0 rounded-lg border border-[var(--brand-primary)]/40 object-cover"
             />
-            <span className="truncate text-sm font-extrabold tracking-tight text-white">
-              TFC <span className="text-[var(--brand-primary)]">I</span> GYM
-            </span>
+            <div className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-extrabold tracking-tight text-white">
+                TFC <span className="text-[var(--brand-primary)]">I</span> GYM
+              </span>
+              <span className="block truncate text-[9px] font-medium tracking-wide text-neutral-400">
+                Twenty First Century Indian Gym
+              </span>
+            </div>
           </Link>
 
           <Link
@@ -140,43 +163,30 @@ export default function PublicHomepage() {
       </header>
 
       <main className="mx-auto max-w-md">
-        {/* FULL-SCREEN MOBILE CINEMATIC HERO — Six-Pack Image + "Want to Build a Body Like This?" */}
-        <section className="relative flex min-h-[calc(100svh-3rem)] flex-col justify-end overflow-hidden bg-black">
+        {/* FULL-SCREEN MOBILE HERO — Clean visible Six-Pack Image + Compact Headline & CTA */}
+        <section className="relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-end overflow-hidden bg-black">
           <img
             src="/images/hero-sixpack.jpg"
             alt="TFC I GYM — Want to build a body like this?"
             className="absolute inset-0 h-full w-full object-cover object-top"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent" />
 
-          <div className="relative z-10 space-y-4 px-5 pb-10 pt-20 text-center">
-            <span className="inline-block rounded-full border border-[var(--brand-primary)]/50 bg-black/65 px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest text-[var(--brand-primary)] backdrop-blur">
-              Twenty First Century Indian Gym
-            </span>
-
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white drop-shadow">
+          <div className="relative z-10 space-y-3 px-5 pb-9 text-center">
+            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-md">
               Want to Build a{' '}
               <span className="text-[var(--brand-primary)]">Body Like This?</span>
             </h1>
 
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-neutral-300">
-              Train harder, eat smarter for your body type, and transform with Coach Shahir (15+
-              years experience).
-            </p>
-
-            <div className="pt-1">
+            <div>
               <a
                 href="#start"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--brand-primary)] py-3.5 text-sm font-extrabold text-black shadow-xl shadow-yellow-500/25 transition hover:brightness-110"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-7 py-2.5 text-xs font-extrabold text-black shadow-lg shadow-yellow-500/25 transition hover:brightness-110"
               >
                 <span>Get Started</span>
-                <ChevronDown className="h-4 w-4" />
+                <ChevronDown className="h-3.5 w-3.5" />
               </a>
             </div>
-
-            <p className="pt-1 text-[10px] font-medium uppercase tracking-widest text-neutral-400">
-              Scroll to explore TFC I GYM
-            </p>
           </div>
         </section>
 
@@ -197,6 +207,12 @@ export default function PublicHomepage() {
               <p className="text-[10px] text-[var(--text-secondary)]">Floor Focus</p>
             </div>
           </div>
+
+          <p className="px-1 text-center text-xs leading-relaxed text-[var(--text-secondary)]">
+            Train harder, eat smarter for your body type, and transform with{' '}
+            <span className="font-bold text-[var(--text-primary)]">Coach Shahir</span> (15+ years
+            experience in professional training &amp; Indian diet coaching).
+          </p>
 
           {/* INLINE LOGIN BOX (Number + Password + Sign Up / Register below) */}
           <section className="rounded-3xl border border-[var(--brand-primary)]/40 bg-[var(--bg-surface)] p-5 shadow-xl shadow-black/40">
@@ -400,7 +416,7 @@ export default function PublicHomepage() {
             </div>
           </section>
 
-          {/* PROGRAMS */}
+          {/* PROGRAMS WITH PHOTOS & RICH MATTER */}
           <section className="space-y-3">
             <h2 className="px-1 text-sm font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
               Training Programs
@@ -408,17 +424,32 @@ export default function PublicHomepage() {
             {programs.map((prog) => (
               <div
                 key={prog.title}
-                className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
+                className="overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]"
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)]/15">
-                    {prog.icon}
-                  </span>
-                  <h3 className="text-sm font-extrabold">{prog.title}</h3>
+                <img
+                  src={prog.image}
+                  alt={prog.title}
+                  className="h-36 w-full object-cover"
+                />
+                <div className="space-y-2 p-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)]/15">
+                      {prog.icon}
+                    </span>
+                    <h3 className="text-sm font-extrabold">{prog.title}</h3>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {prog.desc}
+                  </p>
+                  <ul className="space-y-1 pt-0.5 text-[11px] text-[var(--text-primary)]">
+                    {prog.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-1.5">
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand-primary)]" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {prog.desc}
-                </p>
               </div>
             ))}
           </section>
