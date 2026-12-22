@@ -130,6 +130,7 @@ import { TrainersController } from './members/trainers.controller';
     OTP_PROVIDER_TOKEN,
     OTP_CHALLENGE_STORE_TOKEN,
     PrismaService,
+    RedisService,
     JwtTokenService,
     JwtAuthGuard,
     MfaGuard,
