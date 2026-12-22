@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'TFC I — Twenty First Century Indian Gym',
-    short_name: 'TFC I',
+    name: 'TFC I GYM',
+    short_name: 'TFC I GYM',
     description: 'Twenty First Century Indian Gym — Mobile-first Fitness Companion',
     start_url: '/?source=pwa',
     display: 'standalone',

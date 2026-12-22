@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const notoTelugu = Noto_Sans_Telugu({ subsets: ['telugu'], variable: '--font-telugu' });
 
 export const metadata: Metadata = {
-  title: 'TFC I — Twenty First Century Indian Gym',
+  title: 'TFC I GYM',
   description: 'Twenty First Century Indian Gym — Mobile-first Fitness & Member Companion',
   icons: {
     icon: '/favicon.ico',
