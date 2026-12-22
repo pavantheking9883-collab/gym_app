@@ -9,7 +9,6 @@ import {
   Award,
   CheckCircle2,
   Clock,
-  Dumbbell,
   Flame,
   HeartPulse,
   Lock,
@@ -21,18 +20,16 @@ import {
   Users,
 } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import { FoundationControls } from '@gym/ui';
 import { useAuthSession } from '../components/AuthSessionProvider';
 import { PwaInstallBanner } from '../components/PwaInstallBanner';
 import { resolveWorkspaceRouteForRoles } from '../lib/unified-auth';
 
 export default function PublicHomepage() {
   const router = useRouter();
-  const { session, apiBaseUrl, locale, theme, toggleLocale, toggleTheme, establishSession } =
-    useAuthSession();
+  const { session, apiBaseUrl, establishSession } = useAuthSession();
   const workspaceRoute = session.accessToken ? resolveWorkspaceRouteForRoles(session.roles) : null;
-  const t = getDictionary(locale).unifiedPwa;
-  const isTe = locale === 'te';
+  const t = getDictionary('en').unifiedPwa;
+  const isTe = false;
 
   // Inline Login form state (Phone/Number + Password right on homepage)
   const [gymSlug, setGymSlug] = useState(process.env.NEXT_PUBLIC_DEFAULT_GYM_SLUG ?? 'tfci-gym');
@@ -112,9 +109,11 @@ export default function PublicHomepage() {
       <header className="sticky top-0 z-30 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-black shadow-md shadow-yellow-500/20">
-              <Dumbbell className="h-5 w-5" />
-            </span>
+            <img
+              src="/images/app-logo.png"
+              alt="TFC I Gym Dumbbell Logo"
+              className="h-9 w-9 rounded-xl border border-[var(--brand-primary)]/40 object-cover shadow-md shadow-yellow-500/20"
+            />
             <div>
               <span className="block text-base font-extrabold leading-none tracking-tight">
                 TFC <span className="text-[var(--brand-primary)]">I</span> GYM
@@ -125,27 +124,21 @@ export default function PublicHomepage() {
             </div>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <PwaInstallBanner compact />
-            <FoundationControls
-              locale={locale}
-              theme={theme}
-              onToggleLocale={toggleLocale}
-              onToggleTheme={toggleTheme}
-            />
             {workspaceRoute ? (
               <Link
                 href={workspaceRoute}
-                className="rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-4 py-2 text-xs font-extrabold text-black"
+                className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-extrabold text-black"
               >
-                {isTe ? 'యాప్ ఓపెన్ చేయండి' : 'Open App'}
+                Open App
               </Link>
             ) : (
               <Link
                 href="/login"
-                className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-surface-elevated)]"
+                className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-extrabold text-black shadow-md shadow-yellow-500/20"
               >
-                {isTe ? 'లాగిన్ పేజ్' : 'Full Login'}
+                Login
               </Link>
             )}
           </div>
@@ -454,26 +447,35 @@ export default function PublicHomepage() {
         </section>
 
         {/* FOOTER */}
-        <footer className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-5 py-4 text-xs text-[var(--text-secondary)]">
-          <div className="flex flex-wrap items-center gap-4">
+        <footer className="space-y-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 text-xs text-[var(--text-secondary)]">
+          <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
               <ShieldCheck className="h-4 w-4 text-[var(--brand-primary)]" />
               TFC I GYM — Twenty First Century Indian Gym
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-              {isTe ? 'ప్రతిరోజూ తెరిచి ఉంటుంది' : 'Open Daily · Morning & Evening Batches'}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Users className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-              Coach Shahir (15+ yrs)
-            </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
+                Open Daily · Morning &amp; Evening Batches
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Users className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
+                Coach Shahir (15+ yrs)
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="hover:text-[var(--brand-primary)]">
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--brand-primary)]/60 bg-[var(--brand-primary)]/10 px-4 py-2.5 text-xs font-extrabold text-[var(--brand-primary)] transition hover:bg-[var(--brand-primary)]/20"
+            >
               Login
             </Link>
-            <Link href="/register" className="font-bold text-[var(--brand-primary)]">
+            <Link
+              href="/register"
+              className="inline-flex items-center justify-center rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-xs font-extrabold text-black shadow-lg shadow-yellow-500/20 transition hover:brightness-110"
+            >
               Register
             </Link>
           </div>
