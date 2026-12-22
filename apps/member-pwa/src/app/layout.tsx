@@ -11,7 +11,8 @@ export const metadata: Metadata = {
   title: 'TFC I GYM',
   description: 'Twenty First Century Indian Gym — Mobile-first Fitness & Member Companion',
   icons: {
-    icon: '/favicon.ico',
+    icon: '/icon-192.png',
+    apple: '/icon-192.png',
   },
 };
 
