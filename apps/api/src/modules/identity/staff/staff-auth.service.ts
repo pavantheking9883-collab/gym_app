@@ -169,6 +169,12 @@ export class StaffAuthService {
     auditContext: 'STAFF_LOGIN' | 'OWNER_MFA_RECOVERY';
   }): Promise<VerifiedStaffCredential | null> {
     const now = new Date();
+    const digitsOnly = params.rawIdentifier.replace(/\D/g, '');
+    const normalizedPhoneCandidates =
+      digitsOnly.length === 10
+        ? [params.rawIdentifier, `+91${digitsOnly}`, digitsOnly]
+        : [params.rawIdentifier];
+    const normalizedLoginId = params.rawIdentifier.trim().toUpperCase();
     const lockedRows = await params.tx.$queryRaw<
       Array<{
         id: string;
@@ -187,7 +193,11 @@ export class StaffAuthService {
              mfa_required, mfa_enabled, failed_login_attempts, locked_until, token_epoch
       FROM users
       WHERE gym_id = ${params.gymId}::uuid
-        AND (LOWER(email) = ${params.normalizedIdentifier} OR phone = ${params.rawIdentifier})
+        AND (
+          LOWER(email) = ${params.normalizedIdentifier}
+          OR phone = ANY(${normalizedPhoneCandidates}::text[])
+          OR UPPER(login_id) = ${normalizedLoginId}
+        )
       LIMIT 1
       FOR UPDATE
     `;

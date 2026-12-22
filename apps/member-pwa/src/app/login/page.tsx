@@ -22,7 +22,7 @@ export default function UnifiedLoginPage() {
     useAuthSession();
   const t = getDictionary(locale).unifiedPwa;
 
-  const [mode, setMode] = useState<'member' | 'staff'>('member');
+  const [mode, setMode] = useState<'member' | 'staff'>('staff');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -32,8 +32,8 @@ export default function UnifiedLoginPage() {
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
 
-  // Staff Login + TOTP MFA state
-  const [gymSlug, setGymSlug] = useState('');
+  // Password Login + Staff TOTP MFA state (defaults to tfci-gym)
+  const [gymSlug, setGymSlug] = useState(process.env.NEXT_PUBLIC_DEFAULT_GYM_SLUG ?? 'tfci-gym');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [mfaPendingToken, setMfaPendingToken] = useState<string | null>(null);
@@ -279,21 +279,6 @@ export default function UnifiedLoginPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setMode('member');
-                  clearMfaState();
-                  setError(null);
-                }}
-                className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-bold ${
-                  mode === 'member'
-                    ? 'bg-[var(--brand-primary)] text-black'
-                    : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
-                }`}
-              >
-                {t.memberTab}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
                   setMode('staff');
                   clearMfaState();
                   setError(null);
@@ -304,7 +289,22 @@ export default function UnifiedLoginPage() {
                     : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
                 }`}
               >
-                {t.staffTab}
+                Mobile &amp; Password
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('member');
+                  clearMfaState();
+                  setError(null);
+                }}
+                className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-bold ${
+                  mode === 'member'
+                    ? 'bg-[var(--brand-primary)] text-black'
+                    : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+                }`}
+              >
+                OTP (Later)
               </button>
             </div>
 
