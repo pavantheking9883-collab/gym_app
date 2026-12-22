@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -33,6 +33,20 @@ export default function PublicHomepage() {
   const workspaceRoute = session.accessToken ? resolveWorkspaceRouteForRoles(session.roles) : null;
   const t = getDictionary('en').unifiedPwa;
   const isTe = false;
+
+  // Coach Shahir real photo slider (auto-slides every 3.5s)
+  const coachSlides = [
+    { src: '/images/coach-shahir-1.jpg', alt: 'Coach Shahir — Head Gym Trainer' },
+    { src: '/images/coach-shahir-2.jpg', alt: 'Coach Shahir — Professional Strength & Physique' },
+  ];
+  const [coachSlideIdx, setCoachSlideIdx] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setCoachSlideIdx((prev) => (prev + 1) % coachSlides.length);
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, [coachSlides.length]);
 
   // Inline Login form state (Phone/Number + Password right on homepage)
   const [gymSlug, setGymSlug] = useState(process.env.NEXT_PUBLIC_DEFAULT_GYM_SLUG ?? 'tfci-gym');
@@ -337,19 +351,57 @@ export default function PublicHomepage() {
           </div>
         </section>
 
-        {/* COACH SHAHIR SPOTLIGHT SECTION */}
+        {/* COACH SHAHIR SPOTLIGHT SECTION — Auto-Sliding Real Photos */}
         <section className="overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
           <div className="flex flex-col">
-            <div className="relative h-72 overflow-hidden bg-black">
-              <img
-                src="/images/coach-shahir.jpg"
-                alt="Head Coach Shahir — 15+ Years Experience"
-                className="h-full w-full object-cover object-top"
-              />
-              <div className="absolute bottom-3 left-3 rounded-xl border border-[var(--brand-primary)]/50 bg-black/80 px-3 py-1.5 backdrop-blur">
-                <p className="text-[11px] font-extrabold text-[var(--brand-primary)]">
-                  15+ YEARS EXPERIENCE
+            <div className="relative h-96 overflow-hidden bg-black">
+              {coachSlides.map((slide, idx) => (
+                <img
+                  key={slide.src}
+                  src={slide.src}
+                  alt={slide.alt}
+                  className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${
+                    idx === coachSlideIdx ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              ))}
+              {/* Gradient scrim for crisp overlaid text */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
+
+              {/* Top-left Experience Badge */}
+              <div className="absolute left-3 top-3 rounded-full border border-[var(--brand-primary)]/60 bg-black/80 px-3 py-1 backdrop-blur">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
+                  15+ Years Exp at Professional Training
                 </p>
+              </div>
+
+              {/* Bottom Overlay: Name + Title directly ON the photo */}
+              <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-2">
+                <div>
+                  <p className="text-3xl font-extrabold leading-none tracking-tight text-white drop-shadow">
+                    SHAHIR
+                  </p>
+                  <p className="mt-1 text-xs font-bold text-[var(--brand-primary)]">
+                    Head Gym Trainer · Body-Type Diet Coach
+                  </p>
+                </div>
+
+                {/* Slide indicator dots */}
+                <div className="flex items-center gap-1.5 pb-1">
+                  {coachSlides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      aria-label={`Show coach photo ${idx + 1}`}
+                      onClick={() => setCoachSlideIdx(idx)}
+                      className={`h-2 rounded-full transition-all ${
+                        idx === coachSlideIdx
+                          ? 'w-5 bg-[var(--brand-primary)]'
+                          : 'w-2 bg-white/50'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
