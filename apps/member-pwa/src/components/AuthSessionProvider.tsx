@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { AuthLevel, Locale, PermissionKey, RoleCode, ThemeMode } from '@gym/types';
 import { clearPwaCachesOnLogout } from '../components/ServiceWorkerRegistrar';
 import { isPublicUnauthenticatedRoute } from '../lib/unified-auth';
@@ -50,6 +50,7 @@ const AuthSessionContext = createContext<AuthSessionContextValue | null>(null);
 
 export function AuthSessionProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
   const [session, setSession] = useState<UnifiedAuthSession>(EMPTY_SESSION);
   const [isRestoring, setIsRestoring] = useState(() => !isPublicUnauthenticatedRoute(pathname));
@@ -202,8 +203,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       // Clear local memory and caches regardless of network failure
     } finally {
       handleUnauthorized();
+      router.replace('/');
     }
-  }, [apiBaseUrl, handleUnauthorized, session.accessToken]);
+  }, [apiBaseUrl, handleUnauthorized, router, session.accessToken]);
 
   const value = useMemo<AuthSessionContextValue>(
     () => ({
