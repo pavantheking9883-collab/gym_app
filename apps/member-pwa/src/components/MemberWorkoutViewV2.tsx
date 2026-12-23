@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  CalendarDays,
   CheckCircle2,
   Flame,
   Maximize2,
@@ -12,6 +13,18 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import {
+  COMBINATION_MUSCLE_OPTIONS,
+  DAYS_OF_WEEK,
+  DEFAULT_COMBO_SCHEDULE,
+  DEFAULT_SINGLE_SCHEDULE,
+  type PlanHorizon,
+  SINGLE_MUSCLE_OPTIONS,
+  type SplitMode,
+  type WorkoutPlannerState,
+  loadWorkoutPlanner,
+  saveWorkoutPlanner,
+} from '../lib/tfci-planner-store';
 
 type MuscleGroup = 'Chest' | 'Back' | 'Legs' | 'Shoulders' | 'Arms' | 'Core';
 
@@ -71,6 +84,53 @@ export function MemberWorkoutViewV2() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [planner, setPlanner] = useState<WorkoutPlannerState>(() => ({
+    splitMode: 'COMBINATION',
+    horizon: 'WEEK',
+    daySchedule: { ...DEFAULT_COMBO_SCHEDULE },
+    bodyType: 'Mesomorph (Athletic)',
+    bodyFatPercent: '18',
+  }));
+  const [activeDay, setActiveDay] = useState<string>('Mon');
+
+  useEffect(() => {
+    setPlanner(loadWorkoutPlanner());
+    const dayMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const today = dayMap[new Date().getDay()];
+    if (today) setActiveDay(today);
+  }, []);
+
+  function updateSplitMode(mode: SplitMode) {
+    const next: WorkoutPlannerState = {
+      ...planner,
+      splitMode: mode,
+      daySchedule:
+        mode === 'SINGLE' ? { ...DEFAULT_SINGLE_SCHEDULE } : { ...DEFAULT_COMBO_SCHEDULE },
+    };
+    setPlanner(next);
+    saveWorkoutPlanner(next);
+  }
+
+  function updateHorizon(horizon: PlanHorizon) {
+    const next = { ...planner, horizon };
+    setPlanner(next);
+    saveWorkoutPlanner(next);
+  }
+
+  function swapDayMuscle(day: string, value: string) {
+    const next: WorkoutPlannerState = {
+      ...planner,
+      daySchedule: { ...planner.daySchedule, [day]: value },
+    };
+    setPlanner(next);
+    saveWorkoutPlanner(next);
+    if (value.includes('Chest')) setSelectedMuscle('Chest');
+    else if (value.includes('Back')) setSelectedMuscle('Back');
+    else if (value.includes('Leg')) setSelectedMuscle('Legs');
+    else if (value.includes('Shoulder')) setSelectedMuscle('Shoulders');
+    else if (value.includes('Arm')) setSelectedMuscle('Arms');
+    else if (value.includes('Core') || value.includes('Stomach')) setSelectedMuscle('Core');
+  }
 
   useEffect(() => {
     try {
@@ -164,6 +224,144 @@ export function MemberWorkoutViewV2() {
           <Flame className="h-5 w-5 text-amber-400" />
           <span className="text-sm font-extrabold text-amber-300">{streak} Day</span>
         </div>
+      </div>
+
+      {/* Split Mode & Day / Week / Month Planner */}
+      <div className="space-y-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--brand-primary)]">
+            <CalendarDays className="h-4 w-4" />
+            Workout Schedule Planner
+          </span>
+          <div className="flex gap-1">
+            {(['DAY', 'WEEK', 'MONTH'] as PlanHorizon[]).map((h) => (
+              <button
+                key={h}
+                type="button"
+                onClick={() => updateHorizon(h)}
+                className={`rounded-lg px-2 py-1 text-[10px] font-extrabold ${
+                  planner.horizon === h
+                    ? 'bg-[var(--brand-primary)] text-black'
+                    : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {h}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Single-Muscle vs Combination Toggle */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => updateSplitMode('SINGLE')}
+            className={`rounded-xl py-2 text-[11px] font-extrabold ${
+              planner.splitMode === 'SINGLE'
+                ? 'bg-[var(--brand-primary)] text-black'
+                : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+            }`}
+          >
+            Single Muscle / Day
+          </button>
+          <button
+            type="button"
+            onClick={() => updateSplitMode('COMBINATION')}
+            className={`rounded-xl py-2 text-[11px] font-extrabold ${
+              planner.splitMode === 'COMBINATION'
+                ? 'bg-[var(--brand-primary)] text-black'
+                : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+            }`}
+          >
+            Combination (2 Muscles)
+          </button>
+        </div>
+
+        {/* Day Selector + Inline Swap */}
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {DAYS_OF_WEEK.map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setActiveDay(d)}
+              className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${
+                activeDay === d
+                  ? 'bg-white text-black'
+                  : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2.5">
+          <div className="min-w-0">
+            <p className="text-[10px] text-[var(--text-secondary)]">
+              {planner.horizon === 'MONTH' ? `Monthly template · ${activeDay}` : `${activeDay} Plan`}
+            </p>
+            <p className="truncate font-extrabold text-[var(--text-primary)]">
+              {planner.daySchedule[activeDay] ?? 'Chest'}
+            </p>
+          </div>
+          <select
+            aria-label={`Change workout for ${activeDay}`}
+            value={planner.daySchedule[activeDay] ?? ''}
+            onChange={(e) => swapDayMuscle(activeDay, e.target.value)}
+            className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-bold text-[var(--brand-primary)]"
+          >
+            {(planner.splitMode === 'SINGLE'
+              ? SINGLE_MUSCLE_OPTIONS
+              : COMBINATION_MUSCLE_OPTIONS
+            ).map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Core & Stomach Body-Type + Fat % Context */}
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            aria-label="Body type"
+            value={planner.bodyType}
+            onChange={(e) => {
+              const next = {
+                ...planner,
+                bodyType: e.target.value as WorkoutPlannerState['bodyType'],
+              };
+              setPlanner(next);
+              saveWorkoutPlanner(next);
+            }}
+            className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[11px]"
+          >
+            <option value="Ectomorph (Lean)">Ectomorph (Lean)</option>
+            <option value="Mesomorph (Athletic)">Mesomorph (Athletic)</option>
+            <option value="Endomorph (Fat Loss)">Endomorph (Fat Loss)</option>
+          </select>
+          <input
+            type="number"
+            min={5}
+            max={50}
+            value={planner.bodyFatPercent}
+            onChange={(e) => {
+              const next = { ...planner, bodyFatPercent: e.target.value };
+              setPlanner(next);
+              saveWorkoutPlanner(next);
+            }}
+            placeholder="Body Fat %"
+            className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[11px]"
+          />
+        </div>
+        <p className="text-[10px] text-[var(--text-secondary)]">
+          Core &amp; stomach focus tuned for{' '}
+          <span className="font-bold text-[var(--text-primary)]">{planner.bodyType}</span> at{' '}
+          <span className="font-bold text-[var(--brand-primary)]">
+            {planner.bodyFatPercent || '18'}% body fat
+          </span>
+          .
+        </p>
       </div>
 
       {/* Muscle Selector */}

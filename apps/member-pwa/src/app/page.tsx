@@ -125,34 +125,37 @@ export default function PublicHomepage() {
     {
       icon: <Flame className="h-5 w-5 text-[var(--brand-primary)]" />,
       image: '/images/gym-hero-floor.jpg',
-      title: 'Strength & Hypertrophy',
-      desc: stripPlaceholder(t.strengthModeBody),
+      title: 'Strength: Single & Combination Splits',
+      desc: `${stripPlaceholder(t.strengthModeBody)} Train smarter with Single-Muscle Variation (1 muscle per day for deep volume & recovery) or Combination Variation (2 paired muscles per day like Chest + Triceps, Back + Biceps, Legs + Shoulders). Plan by day, week, or month — and swap any day anytime in the app.`,
       points: [
-        'Compound barbell & dumbbell progressions',
-        'Custom weekly splits (Push/Pull/Legs or Upper/Lower)',
-        'Strict form correction & strength tracking',
-      ],
-    },
-    {
-      icon: <Apple className="h-5 w-5 text-[var(--brand-primary)]" />,
-      image: '/images/diet-nutrition.jpg',
-      title: 'Body-Type Diet Nutrition',
-      desc: 'Customized Indian nutrition plans tailored to your body type, metabolism, and daily routine — fat loss or lean muscle gain without crash diets.',
-      points: [
-        'Personal calories & protein targets for your body',
-        'Simple home-cooked Indian meals (veg & non-veg)',
-        'Monthly diet tweaks as your physique improves',
+        'Single-Muscle Variation: Chest, Back, Shoulders, Arms, Legs, Core',
+        'Combination Variation: Chest+Triceps, Back+Biceps, Legs+Shoulders',
+        'Flexible Day / Week / Month scheduling inside the app',
+        'Strict form correction, progressive overload & streak tracking',
       ],
     },
     {
       icon: <HeartPulse className="h-5 w-5 text-[var(--brand-primary)]" />,
       image: '/images/hero-athlete.jpg',
-      title: 'Fat Loss & Recovery',
-      desc: stripPlaceholder(t.recoveryModeBody),
+      title: 'Core & Stomach (By Body Type & Fat %)',
+      desc: `${stripPlaceholder(t.recoveryModeBody)} Your core and belly-fat workouts are built around your exact body type and current body fat percentage — combining resistance core work, posture stability, and targeted conditioning for real definition.`,
       points: [
-        'Sustainable cardio & metabolic conditioning',
-        'Mobility warm-ups & posture improvement',
-        'Injury-safe recovery for beginners & returnees',
+        'Core plan adapted to Ectomorph, Mesomorph, or Endomorph body types',
+        'Body-fat-percentage-based intensity & cardio balance',
+        'Safe lower-back support, pelvic control & oblique sculpting',
+        'Track visible waist & muscle-mass progress month by month',
+      ],
+    },
+    {
+      icon: <Apple className="h-5 w-5 text-[var(--brand-primary)]" />,
+      image: '/images/diet-nutrition.jpg',
+      title: 'Body-to-Body Personalized Diet & Reminders',
+      desc: 'Diet changes from person to person and body to body — based on your metabolism, weight, fat percentage, and daily work routine. Your coach/owner can assign your timed meal plan, or you can customize and edit it yourself right in the app.',
+      points: [
+        'Custom Indian meals (veg & non-veg) tailored to your body type',
+        'Editable by both Owner/Coach and Member with exact meal times',
+        'Timed "Hey Hero" reminders: 5:00 AM wake-up, 5:30 AM pre-workout, 9 AM & 11 AM meals',
+        'Every 2-hour hydration reminder to keep you energized & recovering',
       ],
     },
   ];
@@ -482,9 +485,10 @@ export default function PublicHomepage() {
                 <span>Real Indian Nutrition — Built for Your Body</span>
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                No extreme starving or overpriced supplements. We balance home-cooked Indian meals
-                — protein, clean carbs, healthy fats, and hydration — around your weight, height,
-                and fat-loss or muscle-gain target.
+                Diet changes from person to person and body to body. We calculate your meal plan
+                using your body type, body fat percentage, weight, and daily schedule — balancing
+                home-cooked Indian protein, clean carbs, healthy fats, and hydration. Both Coach /
+                Owner and Member can add or edit timed meals anytime inside the app.
               </p>
             </div>
           </section>

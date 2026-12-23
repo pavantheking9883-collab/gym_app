@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
-  Clock,
   Droplets,
   Dumbbell,
   Footprints,
@@ -12,14 +11,8 @@ import {
   Utensils,
 } from 'lucide-react';
 import { SurfaceCard } from '@gym/ui';
-
-const DIET_PLAN = [
-  { id: 'd1', time: '07:00 AM', meal: 'Warm Water + 6 Soaked Almonds', qty: '1 glass + 6 nuts', macros: '90 kcal' },
-  { id: 'd2', time: '08:30 AM', meal: '4 Eggs / 100g Paneer + Oats + Banana', qty: '1 bowl', macros: '480 kcal · 32g P' },
-  { id: 'd3', time: '01:00 PM', meal: 'Steamed Rice / 2 Chapati + Chicken / Dal + Curd', qty: 'Full plate', macros: '620 kcal · 40g P' },
-  { id: 'd4', time: '04:30 PM', meal: 'Roasted Chana / Apple + Black Coffee', qty: '1 handful', macros: '180 kcal · 10g P' },
-  { id: 'd5', time: '08:00 PM', meal: 'Grilled Chicken / Paneer + Millets + Broccoli', qty: '1 bowl', macros: '510 kcal · 42g P' },
-];
+import { DailyRemindersCard } from './DailyRemindersCard';
+import { EditableDietPlanCard } from './EditableDietPlanCard';
 
 const MUSCLE_MASS_HISTORY = [
   { label: 'Week 1', kg: 31.2 },
@@ -53,16 +46,6 @@ export function MemberDietTrackersView() {
     }
   }, []);
 
-  function toggleMeal(id: string) {
-    const next = { ...mealChecks, [id]: !mealChecks[id] };
-    setMealChecks(next);
-    try {
-      localStorage.setItem('tfci_diet_checks', JSON.stringify(next));
-    } catch {
-      // Ignore
-    }
-  }
-
   function updateWater(delta: number) {
     const next = Math.max(0, Math.min(12, water + delta));
     setWater(next);
@@ -83,48 +66,15 @@ export function MemberDietTrackersView() {
     }
   }
 
-  const mealsDone = DIET_PLAN.filter((d) => mealChecks[d.id]).length;
+  const mealsDone = Object.values(mealChecks).filter(Boolean).length;
 
   return (
     <div className="mx-auto max-w-md space-y-5">
-      {/* Timed Daily Diet Plan */}
-      <SurfaceCard title="Daily Diet Plan" subtitle="Sample body-type plan · With exact meal times">
-        <div className="space-y-2.5">
-          {DIET_PLAN.map((item) => {
-            const checked = Boolean(mealChecks[item.id]);
-            return (
-              <label
-                key={item.id}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
-                  checked
-                    ? 'border-emerald-500/45 bg-emerald-500/10'
-                    : 'border-[var(--border-default)] bg-[var(--bg-surface-elevated)]'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleMeal(item.id)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#facc15]"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 rounded bg-[var(--brand-primary)]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--brand-primary)]">
-                      <Clock className="h-3 w-3" />
-                      {item.time}
-                    </span>
-                    <span className="text-[10px] font-bold text-neutral-300">{item.macros}</span>
-                  </div>
-                  <p className={`mt-1 text-xs font-extrabold ${checked ? 'line-through opacity-75' : ''}`}>
-                    {item.meal}
-                  </p>
-                  <p className="text-[11px] text-[var(--text-secondary)]">Quantity: {item.qty}</p>
-                </div>
-              </label>
-            );
-          })}
-        </div>
-      </SurfaceCard>
+      {/* Editable Timed Daily Diet Plan */}
+      <EditableDietPlanCard editorRole="MEMBER" showCheckboxes />
+
+      {/* Daily Alarms, Timed "Hey Hero" Reminders & Every 2-Hour Water Alert */}
+      <DailyRemindersCard allowAdminEdit={false} />
 
       {/* TRACKERS SECTION */}
       <div id="trackers" className="space-y-3">

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
+  Bell,
   ChevronRight,
   CreditCard,
   Dumbbell,
@@ -15,6 +16,8 @@ import {
 import { getDictionary } from '@gym/localization';
 import { SurfaceCard } from '@gym/ui';
 import { useAuthSession } from './AuthSessionProvider';
+import { DailyRemindersCard } from './DailyRemindersCard';
+import { EditableDietPlanCard } from './EditableDietPlanCard';
 import { AdminMembersWorkspace } from './workspaces/AdminMembersWorkspace';
 import { AdminRegistrationsWorkspace } from './workspaces/AdminRegistrationsWorkspace';
 
@@ -39,7 +42,9 @@ const SAMPLE_RECENT_ACTIVITY = [
 export function AdminOwnerDashboardHub({ workspace }: AdminOwnerDashboardHubProps) {
   const { session, apiBaseUrl, locale } = useAuthSession();
   const dict = getDictionary(locale);
-  const [activeTab, setActiveTab] = useState<'overview' | 'members' | 'registrations'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'members' | 'registrations' | 'reminders'
+  >('overview');
 
   const basePath = workspace === 'owner' ? '/app/owner' : '/app/admin';
   const canReadFinancial = session.permissions.includes('report:read_financial');
@@ -141,6 +146,19 @@ export function AdminOwnerDashboardHub({ workspace }: AdminOwnerDashboardHubProp
         >
           <UserCheck className="h-4 w-4" />
           <span>{dict.registrations.navTitle}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('reminders')}
+          className={`inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3.5 py-2 text-xs font-bold transition ${
+            activeTab === 'reminders'
+              ? 'bg-[var(--brand-primary)] text-black'
+              : 'border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)]'
+          }`}
+        >
+          <Bell className="h-4 w-4" />
+          <span>Diet &amp; Reminders</span>
         </button>
       </div>
 
@@ -244,6 +262,11 @@ export function AdminOwnerDashboardHub({ workspace }: AdminOwnerDashboardHubProp
             permissions={session.permissions}
             apiBaseUrl={apiBaseUrl}
           />
+        </div>
+      ) : activeTab === 'reminders' ? (
+        <div className="space-y-4">
+          <EditableDietPlanCard editorRole="OWNER" showCheckboxes={false} />
+          <DailyRemindersCard allowAdminEdit />
         </div>
       ) : (
         <div id="registrations">
