@@ -186,57 +186,61 @@ export class RegistrationApprovalService {
     ].join('\n');
 
     const html = `
-<div style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;">
-  <div style="max-width:520px;margin:0 auto;background:#12141a;border:1px solid #facc1540;border-radius:16px;overflow:hidden;">
-    <div style="background:#000;padding:20px 24px;border-bottom:2px solid #facc15;text-align:center;">
-      <img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(params.gymName)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1550;" />
-      <p style="margin:0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#ffffff;">${escapeHtml(params.gymName)}</p>
-      <p style="margin:4px 0 0;font-size:11px;color:#facc15;text-transform:uppercase;letter-spacing:1.2px;">Twenty First Century Indian Gym</p>
+<div style="margin:0;padding:24px;background:#eef2f6;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0f172a;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 6px 20px rgba(15,23,42,0.07);">
+    <div style="background:#09090b;padding:24px;border-bottom:3px solid #eab308;text-align:center;">
+      <img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(params.gymName)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1560;" />
+      <p style="margin:0;font-size:21px;font-weight:800;letter-spacing:0.6px;color:#ffffff;">${escapeHtml(params.gymName)}</p>
+      <p style="margin:4px 0 0;font-size:11px;font-weight:600;color:#facc15;text-transform:uppercase;letter-spacing:1.4px;">Twenty First Century Indian Gym</p>
     </div>
-    <div style="padding:24px;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p>
-      <p style="margin:0 0 18px;color:#e4e4e7;">
+
+    <div style="padding:26px 24px 22px;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-size:18px;font-weight:800;color:#0f172a;">Hello Hero,</p>
+      <p style="margin:0 0 18px;color:#334155;">
         Welcome to <strong>${escapeHtml(params.gymName)}</strong>, ${escapeHtml(params.fullName)}!
-        Your registration has been approved and your account is now <strong style="color:#4ade80;">ACTIVE</strong>.
+        Your registration has been approved and your account is now
+        <span style="display:inline-block;background:#dcfce7;color:#15803d;font-weight:700;font-size:11px;padding:3px 9px;border-radius:999px;letter-spacing:0.3px;">ACTIVE</span>
       </p>
 
-      <p style="margin:0 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:#facc15;">
+      <p style="margin:0 0 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#64748b;">
         For Login, Use Any One Of These:
       </p>
 
-      <div style="background:#09090b;border:1px solid #facc1555;border-radius:10px;padding:11px 14px;margin:0 0 8px;">
-        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.7px;color:#a1a1aa;">Email</p>
-        <p style="margin:2px 0 0;font-size:15px;font-weight:700;font-family:monospace;color:#facc15;word-break:break-all;">${escapeHtml(params.email)}</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:10px;padding:12px 15px;margin:0 0 9px;">
+        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#64748b;">Email</p>
+        <p style="margin:3px 0 0;font-size:15px;font-weight:700;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#1e293b;word-break:break-all;">${escapeHtml(params.email)}</p>
       </div>
 
-      <div style="background:#09090b;border:1px solid #facc1555;border-radius:10px;padding:11px 14px;margin:0 0 8px;">
-        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.7px;color:#a1a1aa;">Mobile Number</p>
-        <p style="margin:2px 0 0;font-size:15px;font-weight:700;font-family:monospace;color:#facc15;">${escapeHtml(params.phone)}</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:10px;padding:12px 15px;margin:0 0 9px;">
+        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#64748b;">Mobile Number</p>
+        <p style="margin:3px 0 0;font-size:15px;font-weight:700;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#1e293b;letter-spacing:0.3px;">${escapeHtml(params.phone)}</p>
       </div>
 
-      <div style="background:#09090b;border:1px solid #facc1555;border-radius:10px;padding:11px 14px;margin:0 0 14px;">
-        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.7px;color:#a1a1aa;">Member ID</p>
-        <p style="margin:2px 0 0;font-size:15px;font-weight:700;font-family:monospace;color:#facc15;">${escapeHtml(params.loginId)}</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:10px;padding:12px 15px;margin:0 0 16px;">
+        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#64748b;">Member ID</p>
+        <p style="margin:3px 0 0;font-size:15px;font-weight:700;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#1e293b;letter-spacing:0.5px;">${escapeHtml(params.loginId)}</p>
       </div>
 
-      <div style="background:#1c1907;border:2px solid #facc15;border-radius:12px;padding:13px 16px;margin:0 0 20px;text-align:center;">
-        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:#fef08a;">Password</p>
-        <p style="margin:4px 0 0;font-size:20px;font-weight:800;font-family:monospace;letter-spacing:1px;color:#facc15;">${escapeHtml(params.initialPassword)}</p>
+      <div style="background:#fffbeb;border:2px solid #d97706;border-radius:12px;padding:14px 16px;margin:0 0 22px;text-align:center;">
+        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#92400e;">Password</p>
+        <p style="margin:4px 0 0;font-size:21px;font-weight:800;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;letter-spacing:1.2px;color:#0f172a;">${escapeHtml(params.initialPassword)}</p>
       </div>
 
-      <p style="margin:0 0 20px;text-align:center;">
-        <a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;font-size:14px;padding:12px 28px;border-radius:10px;">
+      <p style="margin:0 0 18px;text-align:center;">
+        <a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#0f172a;color:#facc15;text-decoration:none;font-weight:700;font-size:14px;padding:13px 32px;border-radius:10px;letter-spacing:0.3px;">
           Login to ${escapeHtml(params.gymName)}
         </a>
       </p>
-      <p style="margin:0 0 10px;font-size:12px;color:#a1a1aa;">
+
+      <p style="margin:0;font-size:12px;color:#64748b;text-align:center;">
         For security, please change your password inside <strong>Profile</strong> after your first login.
       </p>
-      <p style="margin:18px 0 0;font-size:12px;color:#a1a1aa;border-top:1px solid #27272a;padding-top:14px;">
-        Need help? Contact us at <a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#facc15;">${escapeHtml(params.supportEmail)}</a>.<br />
-        Train strong,<br />
-        <strong style="color:#f4f4f5;">${escapeHtml(params.gymName)} Team</strong>
-      </p>
+    </div>
+
+    <div style="background:#0f172a;padding:16px 24px;text-align:center;font-size:12px;line-height:1.6;color:#cbd5e1;">
+      Need help? Contact us at
+      <a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#facc15;font-weight:600;text-decoration:none;">${escapeHtml(params.supportEmail)}</a><br />
+      <span style="color:#94a3b8;">Train strong,</span> <strong style="color:#ffffff;">${escapeHtml(params.gymName)} Team</strong>
     </div>
   </div>
 </div>`.trim();
@@ -275,40 +279,36 @@ export class RegistrationApprovalService {
     ].join('\n');
 
     const html = `
-<div style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;">
-  <div style="max-width:520px;margin:0 auto;background:#12141a;border:1px solid #facc1540;border-radius:16px;overflow:hidden;">
-    <div style="background:#000;padding:20px 24px;border-bottom:2px solid #facc15;text-align:center;">
-      <img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(params.gymName)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1550;" />
-      <p style="margin:0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#ffffff;">
-        ${escapeHtml(params.gymName)}
-      </p>
-      <p style="margin:4px 0 0;font-size:11px;color:#facc15;text-transform:uppercase;letter-spacing:1.2px;">
-        Twenty First Century Indian Gym
-      </p>
+<div style="margin:0;padding:24px;background:#eef2f6;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0f172a;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 6px 20px rgba(15,23,42,0.07);">
+    <div style="background:#09090b;padding:24px;border-bottom:3px solid #eab308;text-align:center;">
+      <img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(params.gymName)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1560;" />
+      <p style="margin:0;font-size:21px;font-weight:800;letter-spacing:0.6px;color:#ffffff;">${escapeHtml(params.gymName)}</p>
+      <p style="margin:4px 0 0;font-size:11px;font-weight:600;color:#facc15;text-transform:uppercase;letter-spacing:1.4px;">Twenty First Century Indian Gym</p>
     </div>
-    <div style="padding:24px;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p>
-      <p style="margin:0 0 16px;color:#e4e4e7;">
+    <div style="padding:26px 24px 22px;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-size:18px;font-weight:800;color:#0f172a;">Hello Hero,</p>
+      <p style="margin:0 0 18px;color:#334155;">
         Welcome to <strong>${escapeHtml(params.gymName)}</strong>, ${escapeHtml(params.fullName)}!
         Your registration has been approved and your account is ready to activate.
       </p>
-      <div style="background:#09090b;border:1px solid #27272a;border-radius:12px;padding:14px 16px;margin:0 0 18px;">
-        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#a1a1aa;">Assigned Login ID</p>
-        <p style="margin:4px 0 0;font-size:18px;font-weight:800;font-family:monospace;color:#facc15;">${escapeHtml(params.loginId)}</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:10px;padding:12px 15px;margin:0 0 20px;">
+        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#64748b;">Assigned Login ID</p>
+        <p style="margin:3px 0 0;font-size:17px;font-weight:800;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#1e293b;letter-spacing:0.5px;">${escapeHtml(params.loginId)}</p>
       </div>
-      <p style="margin:0 0 20px;text-align:center;">
-        <a href="${escapeHtml(params.activationUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:10px;">
+      <p style="margin:0 0 18px;text-align:center;">
+        <a href="${escapeHtml(params.activationUrl)}" style="display:inline-block;background:#0f172a;color:#facc15;text-decoration:none;font-weight:700;font-size:14px;padding:13px 28px;border-radius:10px;">
           Activate My Account &amp; Set Password
         </a>
       </p>
-      <p style="margin:0 0 10px;font-size:12px;color:#a1a1aa;">
-        This secure single-use link expires on <strong style="color:#f4f4f5;">${escapeHtml(expiryIst)} IST</strong>.
+      <p style="margin:0;font-size:12px;color:#64748b;text-align:center;">
+        This secure single-use link expires on <strong style="color:#0f172a;">${escapeHtml(expiryIst)} IST</strong>.
       </p>
-      <p style="margin:18px 0 0;font-size:12px;color:#a1a1aa;border-top:1px solid #27272a;padding-top:14px;">
-        Need help? Contact us at <a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#facc15;">${escapeHtml(params.supportEmail)}</a>.<br />
-        Train strong,<br />
-        <strong style="color:#f4f4f5;">${escapeHtml(params.gymName)} Team</strong>
-      </p>
+    </div>
+    <div style="background:#0f172a;padding:16px 24px;text-align:center;font-size:12px;line-height:1.6;color:#cbd5e1;">
+      Need help? Contact us at
+      <a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#facc15;font-weight:600;text-decoration:none;">${escapeHtml(params.supportEmail)}</a><br />
+      <span style="color:#94a3b8;">Train strong,</span> <strong style="color:#ffffff;">${escapeHtml(params.gymName)} Team</strong>
     </div>
   </div>
 </div>`.trim();
@@ -419,7 +419,7 @@ export class RegistrationApprovalService {
               'Train strong,',
               `${gym.name} Team`,
             ].join('\n'),
-            html: `<div style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;"><div style="max-width:520px;margin:0 auto;background:#12141a;border:1px solid #facc1540;border-radius:16px;overflow:hidden;"><div style="background:#000;padding:20px 24px;border-bottom:2px solid #facc15;text-align:center;"><img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(gym.name)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1550;" /><p style="margin:0;font-size:20px;font-weight:800;color:#fff;">${escapeHtml(gym.name)}</p><p style="margin:4px 0 0;font-size:11px;color:#facc15;text-transform:uppercase;letter-spacing:1.2px;">Twenty First Century Indian Gym</p></div><div style="padding:24px;font-size:14px;line-height:1.6;"><p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p><p style="margin:0 0 14px;color:#e4e4e7;">Thank you for registering at <strong>${escapeHtml(gym.name)}</strong>, ${escapeHtml(input.fullName)}! Your registration request has been received successfully.</p><p style="margin:0 0 14px;color:#d4d4d8;">Our admin/coach will verify your details &amp; payment shortly. Once approved, you will receive your <strong>Login ID</strong> and a secure link to set your password.</p><p style="margin:18px 0 0;font-size:12px;color:#a1a1aa;border-top:1px solid #27272a;padding-top:14px;">Questions? Contact <a href="mailto:${escapeHtml(supportEmail)}" style="color:#facc15;">${escapeHtml(supportEmail)}</a><br/>Train strong,<br/><strong style="color:#f4f4f5;">${escapeHtml(gym.name)} Team</strong></p></div></div></div>`,
+            html: `<div style="margin:0;padding:24px;background:#eef2f6;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0f172a;"><div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 6px 20px rgba(15,23,42,0.07);"><div style="background:#09090b;padding:24px;border-bottom:3px solid #eab308;text-align:center;"><img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(gym.name)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1560;" /><p style="margin:0;font-size:21px;font-weight:800;letter-spacing:0.6px;color:#ffffff;">${escapeHtml(gym.name)}</p><p style="margin:4px 0 0;font-size:11px;font-weight:600;color:#facc15;text-transform:uppercase;letter-spacing:1.4px;">Twenty First Century Indian Gym</p></div><div style="padding:26px 24px 22px;font-size:14px;line-height:1.6;"><p style="margin:0 0 10px;font-size:18px;font-weight:800;color:#0f172a;">Hello Hero,</p><p style="margin:0 0 16px;color:#334155;">Thank you for registering at <strong>${escapeHtml(gym.name)}</strong>, ${escapeHtml(input.fullName)}! Your registration request has been received and is <span style="display:inline-block;background:#fef3c7;color:#92400e;font-weight:700;font-size:11px;padding:3px 9px;border-radius:999px;letter-spacing:0.3px;">PENDING APPROVAL</span></p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:10px;padding:12px 15px;color:#334155;font-size:13px;">Our coach/admin will verify your details &amp; payment shortly. Once approved, you will receive your <strong>Login ID &amp; Password</strong> by email immediately.</div></div><div style="background:#0f172a;padding:16px 24px;text-align:center;font-size:12px;line-height:1.6;color:#cbd5e1;">Questions? Contact <a href="mailto:${escapeHtml(supportEmail)}" style="color:#facc15;font-weight:600;text-decoration:none;">${escapeHtml(supportEmail)}</a><br/><span style="color:#94a3b8;">Train strong,</span> <strong style="color:#ffffff;">${escapeHtml(gym.name)} Team</strong></div></div></div>`,
             idempotencyKey: `registration-received:${requestId}`,
           })
           .catch(() => {});
