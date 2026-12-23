@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Bell,
   BellRing,
+  CalendarDays,
   ChevronRight,
   CreditCard,
   Dumbbell,
@@ -126,6 +127,15 @@ export function AdminOwnerDashboardHub({ workspace }: AdminOwnerDashboardHubProp
     },
     ...(canReadExercises
       ? [
+          {
+            key: 'workout-schedule',
+            title: 'Workout Schedule Planner',
+            subtitle: 'Day / Week / Month calendar, Single & Combination schedules',
+            stat: 'Live Calendar · Asia/Kolkata',
+            icon: <CalendarDays className="h-5 w-5 text-[var(--brand-primary)]" />,
+            action: null,
+            href: `${basePath}/workout-schedule`,
+          },
           {
             key: 'exercises',
             title: 'Exercise Library',

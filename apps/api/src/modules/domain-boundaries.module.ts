@@ -12,6 +12,9 @@ import { RedisService } from '../infra/redis.service';
 import { WorkoutMediaStorageService } from './workouts/workout-storage.service';
 import { ExercisesService } from './workouts/exercises.service';
 import { ExercisesController } from './workouts/exercises.controller';
+import { WorkoutAuthorizationPolicy } from './workouts/workout-authorization.policy';
+import { WorkoutSchedulesController } from './workouts/workout-schedules.controller';
+import { WorkoutSchedulesService } from './workouts/workout-schedules.service';
 import { MembershipsController } from './memberships/memberships.controller';
 import { MembershipsService } from './memberships/memberships.service';
 import { AttendanceController } from './attendance/attendance.controller';
@@ -179,7 +182,7 @@ export class AttendanceModule {}
 
 @Module({
   imports: [ConfigModule, IdentityModule],
-  controllers: [ExercisesController],
+  controllers: [ExercisesController, WorkoutSchedulesController],
   providers: [
     PrismaService,
     S3StorageService,
@@ -189,8 +192,16 @@ export class AttendanceModule {}
     },
     WorkoutMediaStorageService,
     ExercisesService,
+    WorkoutAuthorizationPolicy,
+    WorkoutSchedulesService,
   ],
-  exports: [MEDIA_STORAGE_PROVIDER_TOKEN, WorkoutMediaStorageService, ExercisesService],
+  exports: [
+    MEDIA_STORAGE_PROVIDER_TOKEN,
+    WorkoutMediaStorageService,
+    ExercisesService,
+    WorkoutAuthorizationPolicy,
+    WorkoutSchedulesService,
+  ],
 })
 export class WorkoutModule {}
 

@@ -178,6 +178,10 @@ model Gym {
   workoutPlanDays         WorkoutPlanDay[]
   workoutPlanExercises    WorkoutPlanExercise[]
   workoutAssignments      MemberWorkoutAssignment[]
+  workoutSchedules        WorkoutSchedule[]
+  workoutScheduleComponents WorkoutScheduleComponent[]
+  workoutScheduleMembers  WorkoutScheduleMember[]
+  workoutScheduleHistory  WorkoutScheduleHistory[]
   workoutSessions         WorkoutSession[]
   workoutSetLogs          WorkoutSetLog[]
   memberPersonalRecords   MemberPersonalRecord[]
@@ -498,6 +502,7 @@ model MemberProfile {
   freezeRequests       MembershipFreezeRequest[]
   attendanceRecords    AttendanceRecord[]
   attendanceQrNonces   AttendanceQrNonce[]
+  workoutScheduleMembers WorkoutScheduleMember[]
 
   @@unique([gymId, id])
   @@unique([gymId, userId])
@@ -550,6 +555,7 @@ model TrainerProfile {
   user        User                @relation(fields: [gymId, userId], references: [gymId, id], onDelete: Cascade)
   assignments TrainerAssignment[]
   workoutAssignments MemberWorkoutAssignment[]
+  workoutSchedules   WorkoutSchedule[]
 
   @@unique([gymId, id])
   @@unique([gymId, userId])
@@ -974,6 +980,8 @@ model WorkoutPlan {
   creator     User?                     @relation("WorkoutPlanCreator", fields: [gymId, createdBy], references: [gymId, id], onDelete: NoAction)
   days        WorkoutPlanDay[]
   assignments MemberWorkoutAssignment[]
+  primarySchedules    WorkoutSchedule[]          @relation("PrimarySchedulePlan")
+  scheduleComponents  WorkoutScheduleComponent[]
 
   @@unique([gymId, id])
   @@index([gymId, status, mode])
@@ -1063,6 +1071,7 @@ model WorkoutSession {
   assignment      MemberWorkoutAssignment? @relation(fields: [gymId, assignmentId], references: [gymId, id], onDelete: NoAction)
   setLogs         WorkoutSetLog[]
   personalRecords MemberPersonalRecord[]
+  scheduleMembers WorkoutScheduleMember[]
 
   @@unique([gymId, id])
   @@unique([gymId, memberId, idempotencyKey])
@@ -1294,4 +1303,129 @@ model GymReceiptSequence {
   gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
   @@map("gym_receipt_sequences")
+}
+
+// ============================================================================
+// Workout Engine WE-2: Workout Schedule Planner & Combinations
+// ============================================================================
+
+enum WorkoutScheduleType {
+  SINGLE
+  COMBINATION
+}
+
+enum WorkoutScheduleStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkoutRecurrenceFrequency {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model WorkoutSchedule {
+  id                  String                     @id @db.Uuid
+  gymId               String                     @map("gym_id") @db.Uuid
+  title               String                     @db.VarChar(160)
+  description         String?                    @db.Text
+  scheduleType        WorkoutScheduleType        @default(SINGLE) @map("schedule_type")
+  mode                WorkoutMode                @default(STRENGTH)
+  trainerId           String                     @map("trainer_id") @db.Uuid
+  primaryPlanId       String?                    @map("primary_plan_id") @db.Uuid
+  scheduledDate       DateTime                   @map("scheduled_date") @db.Date
+  startTime           String                     @map("start_time") @db.VarChar(5)
+  durationMinutes     Int                        @map("duration_minutes")
+  timezone            String                     @default("Asia/Kolkata") @db.VarChar(64)
+  recurrenceGroupId   String?                    @map("recurrence_group_id") @db.Uuid
+  recurrenceFrequency WorkoutRecurrenceFrequency @default(NONE) @map("recurrence_frequency")
+  recurrenceWeekdays  Int[]                      @default([]) @map("recurrence_weekdays")
+  recurrenceEndDate   DateTime?                  @map("recurrence_end_date") @db.Date
+  recurrenceCount     Int?                       @map("recurrence_count")
+  status              WorkoutScheduleStatus      @default(SCHEDULED)
+  planSnapshot        Json                       @map("plan_snapshot") @db.JsonB
+  cancellationReason  String?                    @map("cancellation_reason") @db.VarChar(500)
+  cancelledAt         DateTime?                  @map("cancelled_at") @db.Timestamptz(6)
+  cancelledByUserId   String?                    @map("cancelled_by_user_id") @db.Uuid
+  createdByUserId     String                     @map("created_by_user_id") @db.Uuid
+  createdAt           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym         Gym                        @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  trainer     TrainerProfile             @relation(fields: [gymId, trainerId], references: [gymId, id], onDelete: Restrict)
+  primaryPlan WorkoutPlan?               @relation("PrimarySchedulePlan", fields: [gymId, primaryPlanId], references: [gymId, id], onDelete: Restrict)
+  components  WorkoutScheduleComponent[]
+  members     WorkoutScheduleMember[]
+  history     WorkoutScheduleHistory[]
+
+  @@unique([gymId, id])
+  @@index([gymId, scheduledDate, status])
+  @@index([gymId, trainerId, scheduledDate])
+  @@index([gymId, recurrenceGroupId])
+  @@map("workout_schedules")
+}
+
+model WorkoutScheduleComponent {
+  id              String   @id @db.Uuid
+  gymId           String   @map("gym_id") @db.Uuid
+  scheduleId      String   @map("schedule_id") @db.Uuid
+  workoutPlanId   String   @map("workout_plan_id") @db.Uuid
+  ordering        Int
+  durationMinutes Int      @map("duration_minutes")
+  planVersion     Int      @map("plan_version")
+  planSnapshot    Json     @map("plan_snapshot") @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym         Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  schedule    WorkoutSchedule @relation(fields: [gymId, scheduleId], references: [gymId, id], onDelete: Cascade)
+  workoutPlan WorkoutPlan     @relation(fields: [gymId, workoutPlanId], references: [gymId, id], onDelete: Restrict)
+
+  @@unique([gymId, id])
+  @@unique([gymId, scheduleId, ordering])
+  @@unique([gymId, scheduleId, workoutPlanId])
+  @@index([gymId, workoutPlanId])
+  @@map("workout_schedule_components")
+}
+
+model WorkoutScheduleMember {
+  id               String                @id @db.Uuid
+  gymId            String                @map("gym_id") @db.Uuid
+  scheduleId       String                @map("schedule_id") @db.Uuid
+  memberId         String                @map("member_id") @db.Uuid
+  status           WorkoutScheduleStatus @default(SCHEDULED)
+  workoutSessionId String?               @map("workout_session_id") @db.Uuid
+  completedAt      DateTime?             @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  gym            Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  schedule       WorkoutSchedule @relation(fields: [gymId, scheduleId], references: [gymId, id], onDelete: Cascade)
+  member         MemberProfile   @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Restrict)
+  workoutSession WorkoutSession? @relation(fields: [gymId, workoutSessionId], references: [gymId, id], onDelete: NoAction)
+
+  @@unique([gymId, id])
+  @@unique([gymId, scheduleId, memberId])
+  @@index([gymId, memberId, status])
+  @@map("workout_schedule_members")
+}
+
+model WorkoutScheduleHistory {
+  id             String   @id @db.Uuid
+  gymId          String   @map("gym_id") @db.Uuid
+  scheduleId     String   @map("schedule_id") @db.Uuid
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(80)
+  previousValues Json?    @map("previous_values") @db.JsonB
+  nextValues     Json?    @map("next_values") @db.JsonB
+  reason         String?  @db.VarChar(500)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  gym      Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  schedule WorkoutSchedule @relation(fields: [gymId, scheduleId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, scheduleId, createdAt(sort: Desc)])
+  @@map("workout_schedule_history")
 }

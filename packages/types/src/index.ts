@@ -754,3 +754,113 @@ export interface RevenueReportDto {
     verifiedPaise: number;
   }>;
 }
+
+// ============================================================================
+// Workout Engine WE-2: Workout Plans, Schedules, Combinations & Calendar DTOs
+// ============================================================================
+
+export type WorkoutPlanStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type WorkoutScheduleType = 'SINGLE' | 'COMBINATION';
+export type WorkoutScheduleStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+export type WorkoutRecurrenceFrequency = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+export interface WorkoutPlanExerciseDto {
+  id: string;
+  exerciseId: string;
+  exerciseName?: string;
+  primaryMuscleGroup?: string;
+  ordering: number;
+  sets: number;
+  targetReps: string;
+  targetWeight: number | null;
+  restSeconds: number;
+  instructions: string | null;
+}
+
+export interface WorkoutPlanDayDto {
+  id: string;
+  dayNumber: number;
+  title: string;
+  ordering: number;
+  exercises: WorkoutPlanExerciseDto[];
+}
+
+export interface WorkoutPlanSummaryDto {
+  id: string;
+  gymId: string;
+  name: string;
+  description: string | null;
+  mode: WorkoutMode;
+  goal: string | null;
+  difficulty: ExerciseDifficulty;
+  duration: number;
+  status: WorkoutPlanStatus;
+  version: number;
+  dayCount: number;
+  exerciseCount: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkoutPlanDetailDto extends WorkoutPlanSummaryDto {
+  days: WorkoutPlanDayDto[];
+}
+
+export interface WorkoutScheduleComponentDto {
+  id: string;
+  workoutPlanId: string;
+  ordering: number;
+  durationMinutes: number;
+  planVersion: number;
+  planName: string;
+  mode: WorkoutMode;
+}
+
+export interface WorkoutScheduleMemberDto {
+  id: string;
+  memberId: string;
+  memberCode: string;
+  fullName: string;
+  status: WorkoutScheduleStatus;
+  workoutSessionId: string | null;
+  completedAt: string | null;
+}
+
+export interface WorkoutScheduleDto {
+  id: string;
+  gymId: string;
+  title: string;
+  description: string | null;
+  scheduleType: WorkoutScheduleType;
+  mode: WorkoutMode;
+  trainerId: string;
+  trainerName: string;
+  primaryPlanId: string | null;
+  scheduledDate: string; // YYYY-MM-DD (Asia/Kolkata)
+  startTime: string; // HH:mm
+  durationMinutes: number;
+  timezone: string;
+  recurrenceGroupId: string | null;
+  recurrenceFrequency: WorkoutRecurrenceFrequency;
+  recurrenceWeekdays: number[];
+  recurrenceEndDate: string | null;
+  recurrenceCount: number | null;
+  status: WorkoutScheduleStatus;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  components: WorkoutScheduleComponentDto[];
+  members: WorkoutScheduleMemberDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkoutCalendarResponseDto {
+  view: 'day' | 'week' | 'month';
+  anchorDate: string;
+  startDate: string;
+  endDate: string;
+  timezone: 'Asia/Kolkata';
+  items: WorkoutScheduleDto[];
+  countsByDate: Record<string, number>;
+}

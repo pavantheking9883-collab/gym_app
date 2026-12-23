@@ -643,3 +643,166 @@ export type SubmitManualUpiInput = z.infer<typeof submitManualUpiSchema>;
 export type VerifyManualUpiInput = z.infer<typeof verifyManualUpiSchema>;
 export type RequestRefundInput = z.infer<typeof requestRefundSchema>;
 export type DecideRefundInput = z.infer<typeof decideRefundSchema>;
+
+// ============================================================================
+// Workout Engine WE-2: Workout Plan Builder, Schedules, Combinations & Calendar
+// ============================================================================
+
+export const workoutPlanStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']);
+export const workoutScheduleTypeSchema = z.enum(['SINGLE', 'COMBINATION']);
+export const workoutScheduleStatusSchema = z.enum(['SCHEDULED', 'COMPLETED', 'CANCELLED']);
+export const workoutRecurrenceFrequencySchema = z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']);
+export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+export const timeHhMmSchema = z
+  .string()
+  .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'Expected HH:mm (24h)');
+
+export const workoutPlanExerciseInputSchema = z
+  .object({
+    exerciseId: uuidSchema,
+    ordering: z.number().int().min(1).max(100),
+    sets: z.number().int().min(1).max(30),
+    targetReps: z.string().trim().min(1).max(40),
+    targetWeight: z.number().min(0).max(1000).nullable().optional(),
+    restSeconds: z.number().int().min(0).max(900),
+    instructions: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+
+export const workoutPlanDayInputSchema = z
+  .object({
+    dayNumber: z.number().int().min(1).max(31),
+    title: z.string().trim().min(1).max(150),
+    ordering: z.number().int().min(1).max(31),
+    exercises: z.array(workoutPlanExerciseInputSchema).min(1).max(40),
+  })
+  .strict();
+
+export const createWorkoutPlanSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150),
+    description: z.string().trim().max(1500).nullable().optional(),
+    mode: z.enum(['STRENGTH', 'RECOVERY']),
+    goal: z.string().trim().max(100).nullable().optional(),
+    difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).default('BEGINNER'),
+    duration: z.number().int().min(1).max(52).default(4),
+    days: z.array(workoutPlanDayInputSchema).min(1).max(14),
+  })
+  .strict();
+
+export const updateWorkoutPlanSchema = createWorkoutPlanSchema.partial().strict();
+
+export const listWorkoutPlansQuerySchema = z
+  .object({
+    status: workoutPlanStatusSchema.optional(),
+    mode: z.enum(['STRENGTH', 'RECOVERY']).optional(),
+    search: z.string().trim().max(120).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+
+export const scheduleComponentInputSchema = z
+  .object({
+    workoutPlanId: uuidSchema,
+    durationMinutes: z.number().int().min(5).max(240),
+    ordering: z.number().int().min(1).max(10),
+  })
+  .strict();
+
+export const createWorkoutScheduleSchema = z
+  .object({
+    title: z.string().trim().min(2).max(160),
+    description: z.string().trim().max(1000).nullable().optional(),
+    scheduleType: workoutScheduleTypeSchema,
+    mode: z.enum(['STRENGTH', 'RECOVERY']).default('STRENGTH'),
+    trainerId: uuidSchema.optional(),
+    scheduledDate: isoDateSchema,
+    startTime: timeHhMmSchema,
+    durationMinutes: z.number().int().min(5).max(480),
+    components: z.array(scheduleComponentInputSchema).min(1).max(8),
+    memberIds: z.array(uuidSchema).min(1).max(100),
+    recurrenceFrequency: workoutRecurrenceFrequencySchema.default('NONE'),
+    recurrenceWeekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    recurrenceEndDate: isoDateSchema.nullable().optional(),
+    recurrenceCount: z.number().int().min(1).max(60).nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const planIds = data.components.map((c) => c.workoutPlanId);
+    if (new Set(planIds).size !== planIds.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['components'],
+        message: 'Duplicate workout plan components are not allowed.',
+      });
+    }
+    if (data.scheduleType === 'SINGLE' && data.components.length !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['components'],
+        message: 'Single workout schedule requires exactly 1 component.',
+      });
+    }
+    if (data.scheduleType === 'COMBINATION' && data.components.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['components'],
+        message: 'Combination workout schedule requires at least 2 distinct components.',
+      });
+    }
+  });
+
+export const updateWorkoutScheduleSchema = z
+  .object({
+    title: z.string().trim().min(2).max(160).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    trainerId: uuidSchema.optional(),
+    scheduledDate: isoDateSchema.optional(),
+    startTime: timeHhMmSchema.optional(),
+    durationMinutes: z.number().int().min(5).max(480).optional(),
+    memberIds: z.array(uuidSchema).min(1).max(100).optional(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const cancelWorkoutScheduleSchema = z
+  .object({
+    reason: z.string().trim().min(2).max(500),
+  })
+  .strict();
+
+export const listWorkoutSchedulesQuerySchema = z
+  .object({
+    from: isoDateSchema.optional(),
+    to: isoDateSchema.optional(),
+    trainerId: uuidSchema.optional(),
+    memberId: uuidSchema.optional(),
+    scheduleType: workoutScheduleTypeSchema.optional(),
+    mode: z.enum(['STRENGTH', 'RECOVERY']).optional(),
+    status: workoutScheduleStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+
+export const workoutCalendarQuerySchema = z
+  .object({
+    view: z.enum(['day', 'week', 'month']).default('week'),
+    date: isoDateSchema.optional(),
+    trainerId: uuidSchema.optional(),
+    memberId: uuidSchema.optional(),
+    scheduleType: workoutScheduleTypeSchema.optional(),
+    mode: z.enum(['STRENGTH', 'RECOVERY']).optional(),
+    status: workoutScheduleStatusSchema.optional(),
+  })
+  .strict();
+
+export type CreateWorkoutPlanInput = z.infer<typeof createWorkoutPlanSchema>;
+export type UpdateWorkoutPlanInput = z.infer<typeof updateWorkoutPlanSchema>;
+export type ListWorkoutPlansQuery = z.infer<typeof listWorkoutPlansQuerySchema>;
+export type CreateWorkoutScheduleInput = z.infer<typeof createWorkoutScheduleSchema>;
+export type UpdateWorkoutScheduleInput = z.infer<typeof updateWorkoutScheduleSchema>;
+export type CancelWorkoutScheduleInput = z.infer<typeof cancelWorkoutScheduleSchema>;
+export type ListWorkoutSchedulesQuery = z.infer<typeof listWorkoutSchedulesQuerySchema>;
+export type WorkoutCalendarQuery = z.infer<typeof workoutCalendarQuerySchema>;

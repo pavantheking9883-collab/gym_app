@@ -43,6 +43,15 @@ import type {
   PaymentOrderDto,
   PlanDurationType,
   RevenueReportDto,
+  WorkoutCalendarResponseDto,
+  WorkoutMode,
+  WorkoutPlanDetailDto,
+  WorkoutPlanStatus,
+  WorkoutPlanSummaryDto,
+  WorkoutRecurrenceFrequency,
+  WorkoutScheduleDto,
+  WorkoutScheduleStatus,
+  WorkoutScheduleType,
 } from '@gym/types';
 
 export interface ApiClientConfig {
@@ -721,6 +730,130 @@ export class GymApiClient {
     const res = await this.request<RevenueReportDto>(
       `/api/v1/billing/reports/revenue${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
+  }
+
+  // ---- WE-2: Workout Plans, Schedules, Combinations & Calendar ----
+  async listWorkoutPlans(
+    query: { status?: WorkoutPlanStatus; mode?: WorkoutMode; search?: string; page?: number; pageSize?: number } = {},
+  ): Promise<{ items: WorkoutPlanSummaryDto[]; total: number; page: number; pageSize: number }> {
+    const params = new URLSearchParams();
+    if (query.status) params.set('status', query.status);
+    if (query.mode) params.set('mode', query.mode);
+    if (query.search) params.set('search', query.search);
+    if (query.page) params.set('page', String(query.page));
+    if (query.pageSize) params.set('pageSize', String(query.pageSize));
+    const qs = params.toString();
+    const res = await this.request<{
+      items: WorkoutPlanSummaryDto[];
+      total: number;
+      page: number;
+      pageSize: number;
+    }>(`/api/v1/workouts/plans${qs ? `?${qs}` : ''}`);
+    return res.data;
+  }
+
+  async createWorkoutPlan(payload: {
+    name: string;
+    description?: string | null;
+    mode: WorkoutMode;
+    goal?: string | null;
+    difficulty: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
+    duration: number;
+    days: Array<{
+      dayNumber: number;
+      title: string;
+      ordering: number;
+      exercises: Array<{
+        exerciseId: string;
+        ordering: number;
+        sets: number;
+        targetReps: string;
+        targetWeight?: number | null;
+        restSeconds: number;
+        instructions?: string | null;
+      }>;
+    }>;
+  }): Promise<WorkoutPlanDetailDto> {
+    const res = await this.request<WorkoutPlanDetailDto>('/api/v1/workouts/plans', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  }
+
+  async publishWorkoutPlan(planId: string): Promise<WorkoutPlanDetailDto> {
+    const res = await this.request<WorkoutPlanDetailDto>(
+      `/api/v1/workouts/plans/${planId}/publish`,
+      { method: 'POST' },
+    );
+    return res.data;
+  }
+
+  async archiveWorkoutPlan(planId: string): Promise<WorkoutPlanDetailDto> {
+    const res = await this.request<WorkoutPlanDetailDto>(
+      `/api/v1/workouts/plans/${planId}/archive`,
+      { method: 'POST' },
+    );
+    return res.data;
+  }
+
+  async getWorkoutCalendar(query: {
+    view: 'day' | 'week' | 'month';
+    date?: string;
+    trainerId?: string;
+    memberId?: string;
+    scheduleType?: WorkoutScheduleType;
+    mode?: WorkoutMode;
+    status?: WorkoutScheduleStatus;
+  }): Promise<WorkoutCalendarResponseDto> {
+    const params = new URLSearchParams();
+    params.set('view', query.view);
+    if (query.date) params.set('date', query.date);
+    if (query.trainerId) params.set('trainerId', query.trainerId);
+    if (query.memberId) params.set('memberId', query.memberId);
+    if (query.scheduleType) params.set('scheduleType', query.scheduleType);
+    if (query.mode) params.set('mode', query.mode);
+    if (query.status) params.set('status', query.status);
+    const res = await this.request<WorkoutCalendarResponseDto>(
+      `/api/v1/workouts/calendar?${params.toString()}`,
+    );
+    return res.data;
+  }
+
+  async createWorkoutSchedule(payload: {
+    title: string;
+    description?: string | null;
+    scheduleType: WorkoutScheduleType;
+    mode: WorkoutMode;
+    trainerId?: string;
+    scheduledDate: string;
+    startTime: string;
+    durationMinutes: number;
+    components: Array<{ workoutPlanId: string; durationMinutes: number; ordering: number }>;
+    memberIds: string[];
+    recurrenceFrequency?: WorkoutRecurrenceFrequency;
+    recurrenceWeekdays?: number[];
+    recurrenceEndDate?: string | null;
+    recurrenceCount?: number | null;
+  }): Promise<{ created: WorkoutScheduleDto[]; recurrenceGroupId: string | null }> {
+    const res = await this.request<{ created: WorkoutScheduleDto[]; recurrenceGroupId: string | null }>(
+      '/api/v1/workouts/schedules',
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+    return res.data;
+  }
+
+  async cancelWorkoutSchedule(scheduleId: string, reason: string): Promise<WorkoutScheduleDto> {
+    const res = await this.request<WorkoutScheduleDto>(
+      `/api/v1/workouts/schedules/${scheduleId}/cancel`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+    return res.data;
+  }
+
+  async listWorkoutTrainerMembers(): Promise<TrainerAssignedMemberDto[]> {
+    const res = await this.request<TrainerAssignedMemberDto[]>('/api/v1/workouts/trainer/members');
     return res.data;
   }
 }
