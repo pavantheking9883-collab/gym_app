@@ -46,10 +46,11 @@ export class StaffAuthController {
 
     const result = await this.staffAuthService.login(body, clientIp, userAgent);
 
+    const secure = this.isSecureCookie();
     res.cookie(REFRESH_COOKIE_NAME, result.refreshCookieValue, {
       httpOnly: true,
-      secure: this.isSecureCookie(),
-      sameSite: 'lax',
+      secure,
+      sameSite: secure ? 'none' : 'lax',
       path: '/api/v1/auth',
       maxAge: result.refreshMaxAgeMs,
     });

@@ -117,10 +117,11 @@ export class SessionController {
 
     const rotated = await this.sessionService.rotateRefreshToken(rawCookie, clientIp, userAgent);
 
+    const secure = this.isSecureCookie();
     res.cookie(REFRESH_COOKIE_NAME, rotated.refreshCookieValue, {
       httpOnly: true,
-      secure: this.isSecureCookie(),
-      sameSite: 'lax',
+      secure,
+      sameSite: secure ? 'none' : 'lax',
       path: '/api/v1/auth',
       maxAge: rotated.refreshMaxAgeMs,
     });
@@ -145,10 +146,11 @@ export class SessionController {
     if (user.sid) {
       await this.sessionService.revokeSession(user.gymId, user.userId, user.sid).catch(() => {});
     }
+    const secure = this.isSecureCookie();
     res.clearCookie(REFRESH_COOKIE_NAME, {
       httpOnly: true,
-      secure: this.isSecureCookie(),
-      sameSite: 'lax',
+      secure,
+      sameSite: secure ? 'none' : 'lax',
       path: '/api/v1/auth',
     });
     return { loggedOut: true };
@@ -164,10 +166,11 @@ export class SessionController {
     this.assertCsrfAndOrigin(req);
     const user = req.user!;
     await this.sessionService.logoutAll(user.gymId, user.userId);
+    const secure = this.isSecureCookie();
     res.clearCookie(REFRESH_COOKIE_NAME, {
       httpOnly: true,
-      secure: this.isSecureCookie(),
-      sameSite: 'lax',
+      secure,
+      sameSite: secure ? 'none' : 'lax',
       path: '/api/v1/auth',
     });
     return { loggedOutAll: true };

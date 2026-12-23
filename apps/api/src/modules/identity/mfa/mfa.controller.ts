@@ -41,10 +41,11 @@ export class MfaController {
   }
 
   private setRefreshCookie(res: Response, value: string, maxAgeMs: number): void {
+    const secure = this.isSecureCookie();
     res.cookie(REFRESH_COOKIE_NAME, value, {
       httpOnly: true,
-      secure: this.isSecureCookie(),
-      sameSite: 'lax',
+      secure,
+      sameSite: secure ? 'none' : 'lax',
       path: '/api/v1/auth',
       maxAge: maxAgeMs,
     });
