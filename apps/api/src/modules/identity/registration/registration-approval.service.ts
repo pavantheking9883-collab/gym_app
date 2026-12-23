@@ -308,6 +308,29 @@ export class RegistrationApprovalService {
             metadata: { requestedRole: 'MEMBER', status: 'PENDING_APPROVAL' },
           },
         });
+
+        // Fire-and-forget registration-received confirmation email (never blocks or leaks duplicates)
+        const supportEmail =
+          this.configService.get<string>('SUPPORT_EMAIL') ?? 'twentyfirstcenturyindiangym@gmail.com';
+        void this.emailProvider
+          .send({
+            to: normalizedEmail,
+            subject: `Hello Hero! Registration Received — ${gym.name}`,
+            text: [
+              'Hello Hero,',
+              '',
+              `Thank you for registering at ${gym.name}, ${input.fullName}!`,
+              'Your registration request has been received successfully and is pending admin approval.',
+              'Once your payment is approved, you will receive your Login ID and a secure link to set your password.',
+              '',
+              `Questions? Contact us at ${supportEmail}`,
+              'Train strong,',
+              `${gym.name} Team`,
+            ].join('\n'),
+            html: `<div style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;"><div style="max-width:520px;margin:0 auto;background:#12141a;border:1px solid #facc1540;border-radius:16px;overflow:hidden;"><div style="background:#000;padding:20px 24px;border-bottom:2px solid #facc15;"><p style="margin:0;font-size:20px;font-weight:800;color:#fff;">${escapeHtml(gym.name)}</p><p style="margin:4px 0 0;font-size:11px;color:#facc15;text-transform:uppercase;letter-spacing:1.2px;">Twenty First Century Indian Gym</p></div><div style="padding:24px;font-size:14px;line-height:1.6;"><p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p><p style="margin:0 0 14px;color:#e4e4e7;">Thank you for registering at <strong>${escapeHtml(gym.name)}</strong>, ${escapeHtml(input.fullName)}! Your registration request has been received successfully.</p><p style="margin:0 0 14px;color:#d4d4d8;">Our admin/coach will verify your details &amp; payment shortly. Once approved, you will receive your <strong>Login ID</strong> and a secure link to set your password.</p><p style="margin:18px 0 0;font-size:12px;color:#a1a1aa;border-top:1px solid #27272a;padding-top:14px;">Questions? Contact <a href="mailto:${escapeHtml(supportEmail)}" style="color:#facc15;">${escapeHtml(supportEmail)}</a><br/>Train strong,<br/><strong style="color:#f4f4f5;">${escapeHtml(gym.name)} Team</strong></p></div></div></div>`,
+            idempotencyKey: `registration-received:${requestId}`,
+          })
+          .catch(() => {});
       });
     } catch {
       // Suppress unique-constraint conflicts to preserve anti-enumeration
