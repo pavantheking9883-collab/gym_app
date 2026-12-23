@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, CheckCircle2, RefreshCw, X } from 'lucide-react';
+import { Camera, CheckCircle2, RefreshCw, X } from 'lucide-react';
 import { ApiClientError, GymApiClient } from '@gym/api-client';
 import type { AttendanceQrTokenDto, AttendanceRecordDto, AttendanceSummaryDto } from '@gym/types';
 import { SurfaceCard } from '@gym/ui';
@@ -133,7 +133,7 @@ export function MemberAttendanceView() {
       window.requestAnimationFrame(() => void scanLoop());
     } catch {
       setScannerMsg(
-        'Camera permission denied or unavailable. Please allow camera access or scan the wall QR with your normal phone camera.',
+        'Camera permission required. Go to Phone Settings → Apps → TFC I GYM → Permissions → Camera → Allow, then tap "Scan Wall QR" again.',
       );
     }
   }
@@ -206,24 +206,14 @@ export function MemberAttendanceView() {
           ) : null}
 
           {!scannerOpen ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void startCameraScanner()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-xs font-extrabold text-black"
-              >
-                <Camera className="h-4 w-4" />
-                <span>Scan Wall QR</span>
-              </button>
-              <button
-                type="button"
-                onClick={markWallCheckIn}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/10 px-4 py-2.5 text-xs font-bold text-[var(--brand-primary)]"
-              >
-                <Check className="h-4 w-4" />
-                <span>Quick Check-In</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => void startCameraScanner()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-xs font-extrabold text-black"
+            >
+              <Camera className="h-4 w-4" />
+              <span>Scan Wall QR</span>
+            </button>
           ) : (
             <div className="space-y-2.5">
               <div className="relative overflow-hidden rounded-2xl border border-[var(--brand-primary)]/50 bg-black">
@@ -243,22 +233,14 @@ export function MemberAttendanceView() {
                 </button>
               </div>
               {scannerMsg ? (
-                <p className="text-[11px] text-amber-200">{scannerMsg}</p>
+                <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
+                  {scannerMsg}
+                </p>
               ) : (
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  Point your camera at the TFC I GYM wall QR poster...
+                  Point your camera at the TFC I GYM wall QR poster to mark attendance automatically.
                 </p>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  markWallCheckIn();
-                  stopScanner();
-                }}
-                className="w-full rounded-xl bg-[var(--brand-primary)] py-2 font-extrabold text-black"
-              >
-                Confirm Check-In
-              </button>
             </div>
           )}
 

@@ -114,11 +114,13 @@ jobs:
           p = Path("AndroidManifest.xml")
           text = p.read_text()
           perms = (
+              '    <uses-permission android:name="android.permission.CAMERA" />\n'
+              '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
               '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
               '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
               '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
           )
-          if "POST_NOTIFICATIONS" not in text:
+          if "android.permission.CAMERA" not in text:
               text = text.replace("</manifest>", perms + "</manifest>", 1)
               p.write_text(text)
           EOF
