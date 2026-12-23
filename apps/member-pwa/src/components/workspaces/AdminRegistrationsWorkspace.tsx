@@ -75,18 +75,19 @@ export function AdminRegistrationsWorkspace({
     void loadList();
   }, [loadList]);
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (req: RegistrationRequestDto) => {
     if (busyId) return;
-    setBusyId(id);
+    setBusyId(req.id);
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiClient.approveRegistration(id, 'MEMBER');
+      const res = await apiClient.approveRegistration(req.id, 'MEMBER');
+      const credSummary = `Approved & Active! Login with Mobile (${req.phone}) or Email (${req.email}) or ID (${res.invitation.loginId}). Default Password: 123456789@ (member can change in Profile).`;
       if (res.invitation.deliveryStatus === 'SENT') {
-        setFeedback(`Approved! Login ID: ${res.invitation.loginId}. Activation email sent.`);
+        setFeedback(`${credSummary} Email sent successfully.`);
       } else {
         setError(
-          `Approved (Login ID: ${res.invitation.loginId}), but activation email ${res.invitation.deliveryStatus}${res.invitation.lastDeliveryError ? `: ${res.invitation.lastDeliveryError}` : ''}.`,
+          `${credSummary} Email ${res.invitation.deliveryStatus}${res.invitation.lastDeliveryError ? `: ${res.invitation.lastDeliveryError}` : ''}. Use the WhatsApp button below to share credentials instantly.`,
         );
       }
       await loadList();
@@ -222,6 +223,11 @@ export function AdminRegistrationsWorkspace({
                       <p className="text-[var(--text-secondary)]">
                         {req.email} · {req.phone} · Role: {req.requestedRole}
                       </p>
+                      {req.notes ? (
+                        <div className="mt-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap">
+                          {req.notes}
+                        </div>
+                      ) : null}
                       {req.assignedLoginId ? (
                         <p className="text-[11px] text-[var(--brand-primary)]">
                           {t.loginIdLabel}: {req.assignedLoginId}
@@ -253,7 +259,7 @@ export function AdminRegistrationsWorkspace({
                           <button
                             type="button"
                             disabled={busyId === req.id}
-                            onClick={() => void handleApprove(req.id)}
+                            onClick={() => void handleApprove(req)}
                             className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-3 py-1.5 font-bold text-black disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -282,6 +288,19 @@ export function AdminRegistrationsWorkspace({
                           <Mail className="h-3.5 w-3.5" />
                           <span>{busyId === req.id ? 'Sending...' : t.resendBtn}</span>
                         </button>
+                      ) : null}
+
+                      {req.status === 'ACTIVE' && req.assignedLoginId ? (
+                        <a
+                          href={`https://wa.me/${req.phone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(
+                            `Hello Hero ${req.fullName}! Your TFC I GYM account is ACTIVE.\n\nLogin ID: ${req.phone} (or ${req.email} / ${req.assignedLoginId})\nInitial Password: 123456789@\nLogin here: https://tfci-gym-pwa.vercel.app/login\n\nPlease change your password in Profile after login.`,
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-semibold text-emerald-300"
+                        >
+                          <span>Share Login on WhatsApp</span>
+                        </a>
                       ) : null}
                     </div>
                   ) : null}

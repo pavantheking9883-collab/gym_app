@@ -153,6 +153,77 @@ export class RegistrationApprovalService {
     };
   }
 
+  private buildCredentialsEmail(params: {
+    gymName: string;
+    fullName: string;
+    phone: string;
+    email: string;
+    loginId: string;
+    initialPassword: string;
+    loginUrl: string;
+    supportEmail: string;
+  }): { subject: string; text: string; html: string } {
+    const subject = `Hello Hero! Your ${params.gymName} Login Credentials`;
+    const text = [
+      'Hello Hero,',
+      '',
+      `Welcome to ${params.gymName}, ${params.fullName}! Your registration has been approved and your account is now ACTIVE.`,
+      '',
+      `Login with Mobile Number: ${params.phone}`,
+      `Or Email: ${params.email}`,
+      `Or Member Login ID: ${params.loginId}`,
+      `Initial Password: ${params.initialPassword}`,
+      '',
+      `Login now: ${params.loginUrl}`,
+      '',
+      'Please change your password from Profile after your first login.',
+      '',
+      `Need help? Contact us at ${params.supportEmail}`,
+      'Train strong,',
+      `${params.gymName} Team`,
+    ].join('\n');
+
+    const html = `
+<div style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;">
+  <div style="max-width:520px;margin:0 auto;background:#12141a;border:1px solid #facc1540;border-radius:16px;overflow:hidden;">
+    <div style="background:#000;padding:20px 24px;border-bottom:2px solid #facc15;text-align:center;">
+      <img src="https://tfci-gym-pwa.vercel.app/images/app-logo.png" alt="${escapeHtml(params.gymName)}" width="68" height="68" style="display:block;margin:0 auto 10px;border-radius:14px;border:1px solid #facc1550;" />
+      <p style="margin:0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#ffffff;">${escapeHtml(params.gymName)}</p>
+      <p style="margin:4px 0 0;font-size:11px;color:#facc15;text-transform:uppercase;letter-spacing:1.2px;">Twenty First Century Indian Gym</p>
+    </div>
+    <div style="padding:24px;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p>
+      <p style="margin:0 0 16px;color:#e4e4e7;">
+        Welcome to <strong>${escapeHtml(params.gymName)}</strong>, ${escapeHtml(params.fullName)}!
+        Your registration has been approved and your account is now <strong>ACTIVE</strong>.
+      </p>
+      <div style="background:#09090b;border:1px solid #27272a;border-radius:12px;padding:14px 16px;margin:0 0 18px;">
+        <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#a1a1aa;">Your Login Credentials</p>
+        <p style="margin:2px 0;font-size:13px;color:#e4e4e7;"><strong>Mobile:</strong> <span style="color:#facc15;font-family:monospace;">${escapeHtml(params.phone)}</span></p>
+        <p style="margin:2px 0;font-size:13px;color:#e4e4e7;"><strong>Email:</strong> <span style="color:#facc15;font-family:monospace;">${escapeHtml(params.email)}</span></p>
+        <p style="margin:2px 0;font-size:13px;color:#e4e4e7;"><strong>Login ID:</strong> <span style="color:#facc15;font-family:monospace;">${escapeHtml(params.loginId)}</span></p>
+        <p style="margin:8px 0 0;font-size:13px;color:#e4e4e7;"><strong>Password:</strong> <span style="color:#facc15;font-family:monospace;font-size:15px;font-weight:800;">${escapeHtml(params.initialPassword)}</span></p>
+      </div>
+      <p style="margin:0 0 20px;text-align:center;">
+        <a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:10px;">
+          Login to ${escapeHtml(params.gymName)}
+        </a>
+      </p>
+      <p style="margin:0 0 10px;font-size:12px;color:#a1a1aa;">
+        For security, please change your password inside <strong>Profile</strong> after your first login.
+      </p>
+      <p style="margin:18px 0 0;font-size:12px;color:#a1a1aa;border-top:1px solid #27272a;padding-top:14px;">
+        Need help? Contact us at <a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#facc15;">${escapeHtml(params.supportEmail)}</a>.<br />
+        Train strong,<br />
+        <strong style="color:#f4f4f5;">${escapeHtml(params.gymName)} Team</strong>
+      </p>
+    </div>
+  </div>
+</div>`.trim();
+
+    return { subject, text, html };
+  }
+
   private buildActivationEmail(params: {
     gymName: string;
     fullName: string;
@@ -417,6 +488,9 @@ export class RegistrationApprovalService {
       throw new ForbiddenException('Cannot assign privileged owner or platform roles via approval');
     }
     const targetRole = requestedRoleValue as RoleCode;
+    const isDirectMemberActivation = targetRole === 'MEMBER';
+    const initialMemberPassword =
+      this.configService.get<string>('INITIAL_MEMBER_PASSWORD') ?? '123456789@';
 
     const plaintextToken = generateSecureActivationToken();
     const tokenHash = hashActivationToken(plaintextToken);
@@ -456,6 +530,10 @@ export class RegistrationApprovalService {
         throw new BadRequestException(`Role ${targetRole} is not configured`);
       }
 
+      const initialPasswordHash = isDirectMemberActivation
+        ? await this.passwordHash.hashSecret(initialMemberPassword)
+        : null;
+
       const userId = generateUuidV7();
       await tx.user.create({
         data: {
@@ -464,8 +542,17 @@ export class RegistrationApprovalService {
           loginId,
           phone: reqRow.phone,
           email: reqRow.email,
-          isActive: false,
-          mfaRequired: STAFF_ROLES_REQUIRING_MFA.has(targetRole),
+          ...(isDirectMemberActivation && initialPasswordHash
+            ? {
+                passwordHash: initialPasswordHash,
+                isActive: true,
+                emailVerifiedAt: new Date(),
+                mfaRequired: false,
+              }
+            : {
+                isActive: false,
+                mfaRequired: STAFF_ROLES_REQUIRING_MFA.has(targetRole),
+              }),
           mfaEnabled: false,
         },
       });
@@ -499,7 +586,7 @@ export class RegistrationApprovalService {
       const updatedReq = await tx.registrationRequest.update({
         where: { gymId_id: { gymId, id: requestId } },
         data: {
-          status: 'ACTIVATION_PENDING',
+          status: isDirectMemberActivation ? 'ACTIVE' : 'ACTIVATION_PENDING',
           requestedRole: targetRole,
           assignedLoginId: loginId,
           userId,
@@ -537,18 +624,30 @@ export class RegistrationApprovalService {
       return { updatedReq, invitation, gymName: gym.name, gymSlug: gym.slug };
     });
 
-    const delivery = await this.deliverInvitationEmail({
-      gymId,
-      gymSlug: result.gymSlug,
-      invitationId: result.invitation.id,
-      gymName: result.gymName,
-      fullName: result.updatedReq.fullName,
-      email: result.invitation.email,
-      loginId,
-      plaintextToken,
-      expiresAt,
-      attemptNumber: 1,
-    });
+    const delivery = isDirectMemberActivation
+      ? await this.deliverCredentialsEmail({
+          gymId,
+          invitationId: result.invitation.id,
+          gymName: result.gymName,
+          fullName: result.updatedReq.fullName,
+          phone: result.updatedReq.phone,
+          email: result.invitation.email,
+          loginId,
+          initialPassword: initialMemberPassword,
+          attemptNumber: 1,
+        })
+      : await this.deliverInvitationEmail({
+          gymId,
+          gymSlug: result.gymSlug,
+          invitationId: result.invitation.id,
+          gymName: result.gymName,
+          fullName: result.updatedReq.fullName,
+          email: result.invitation.email,
+          loginId,
+          plaintextToken,
+          expiresAt,
+          attemptNumber: 1,
+        });
 
     return {
       registration: this.toRequestDto({
@@ -557,6 +656,57 @@ export class RegistrationApprovalService {
       }),
       invitation: this.toInvitationDto(delivery),
     };
+  }
+
+  private async deliverCredentialsEmail(params: {
+    gymId: string;
+    invitationId: string;
+    gymName: string;
+    fullName: string;
+    phone: string;
+    email: string;
+    loginId: string;
+    initialPassword: string;
+    attemptNumber: number;
+  }) {
+    const supportEmail =
+      this.configService.get<string>('SUPPORT_EMAIL') ??
+      this.configService.get<string>('SUPPORT_CONTACT_EMAIL') ??
+      'twentyfirstcenturyindiangym@gmail.com';
+    const configuredBase = this.configService.get<string>('PUBLIC_APP_BASE_URL');
+    const loginUrl =
+      configuredBase && configuredBase.startsWith('https://')
+        ? `${configuredBase.replace(/\/+$/, '')}/login`
+        : 'https://tfci-gym-pwa.vercel.app/login';
+    const message = this.buildCredentialsEmail({
+      gymName: params.gymName,
+      fullName: params.fullName,
+      phone: params.phone,
+      email: params.email,
+      loginId: params.loginId,
+      initialPassword: params.initialPassword,
+      loginUrl,
+      supportEmail,
+    });
+
+    const sendResult = await this.emailProvider.send({
+      to: params.email,
+      ...message,
+      idempotencyKey: `credentials:${params.invitationId}:attempt:${params.attemptNumber}`,
+    });
+
+    return runWithTenantContext(this.prisma, params.gymId, async (tx) =>
+      tx.accountActivationInvitation.update({
+        where: { gymId_id: { gymId: params.gymId, id: params.invitationId } },
+        data: {
+          deliveryStatus: sendResult.status,
+          deliveryAttempts: { increment: 1 },
+          lastAttemptAt: new Date(),
+          lastDeliveryError: sendResult.error ?? null,
+          ...(sendResult.status === 'SENT' ? { sentAt: new Date(), usedAt: new Date() } : {}),
+        },
+      }),
+    );
   }
 
   private async deliverInvitationEmail(params: {

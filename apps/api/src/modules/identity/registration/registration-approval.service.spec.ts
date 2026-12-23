@@ -93,7 +93,7 @@ describe('RegistrationApprovalService & Controller Security', () => {
     ).rejects.toThrow(ConflictException);
   });
 
-  it('does not activate account on email delivery failure and stores hashed token only', async () => {
+  it('activates MEMBER immediately with hashed initial password and stores hashed token only', async () => {
     const createInvitation = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
       ...data,
       usedAt: null,
@@ -140,7 +140,7 @@ describe('RegistrationApprovalService & Controller Security', () => {
                 email: 'new@example.com',
                 phone: '+919888888888',
                 requestedRole: 'MEMBER',
-                status: 'ACTIVATION_PENDING',
+                status: 'ACTIVE',
                 assignedLoginId: 'GYM-TEST1234',
                 userId: 'u-1',
                 reviewedByUserId: ADMIN_A,
@@ -175,17 +175,23 @@ describe('RegistrationApprovalService & Controller Security', () => {
 
     const service = new RegistrationApprovalService(
       mockPrisma,
-      { hashSecret: vi.fn() } as unknown as PasswordHashService,
+      { hashSecret: vi.fn(async () => 'argon2-initial-hash') } as unknown as PasswordHashService,
       emailProvider,
       { get: vi.fn(() => 'https://app.example.com') } as unknown as ConfigService,
     );
 
     const res = await service.approveRegistration(GYM_A, REQ_A, ADMIN_A, { assignRole: 'MEMBER' });
 
-    expect(res.registration.status).toBe('ACTIVATION_PENDING');
+    expect(res.registration.status).toBe('ACTIVE');
     expect(res.invitation.deliveryStatus).toBe('FAILED');
     expect(createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isActive: false }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          isActive: true,
+          passwordHash: 'argon2-initial-hash',
+          mfaRequired: false,
+        }),
+      }),
     );
     const savedHash = String(createInvitation.mock.calls[0]?.[0].data.tokenHash);
     expect(savedHash).toMatch(/^[a-f0-9]{64}$/);
