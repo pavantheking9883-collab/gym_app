@@ -1,7 +1,12 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
-import { accountStatusChangeSchema, staffLoginSchema } from '@gym/validation';
+import {
+  type ChangePasswordInput,
+  accountStatusChangeSchema,
+  changePasswordSchema,
+  staffLoginSchema,
+} from '@gym/validation';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import { AccountSecurityService } from '../account-security.service';
 import { type AuthenticatedRequest, JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -63,6 +68,23 @@ export class StaffAuthController {
       accessToken: result.accessToken,
       expiresInSeconds: result.expiresInSeconds,
     };
+  }
+
+  @Post('password/change')
+  @UseGuards(JwtAuthGuard, MfaGuard)
+  @RequiredAuthLevel('FULL')
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe<ChangePasswordInput>(changePasswordSchema))
+    body: ChangePasswordInput,
+  ) {
+    return this.staffAuthService.changePassword({
+      gymId: req.user!.gymId,
+      userId: req.user!.userId,
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+    });
   }
 
   @Post('accounts/suspend')

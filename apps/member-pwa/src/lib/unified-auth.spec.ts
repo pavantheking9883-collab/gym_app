@@ -163,10 +163,13 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
     }
 
     const registerIds = [
-      'register-phone',
-      'register-otp',
       'register-full-name',
-      'register-dob',
+      'register-phone',
+      'register-email',
+      'register-height',
+      'register-weight',
+      'register-target',
+      'register-employment',
     ];
     for (const id of registerIds) {
       expect(registerSource).toContain(`id="${id}"`);
@@ -174,7 +177,7 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
     }
     expect(loginSource).toContain('autoComplete="current-password"');
     expect(loginSource).toContain('autoComplete="one-time-code"');
-    expect(registerSource).toContain('autoComplete="bday"');
+    expect(registerSource).toContain('autoComplete="email"');
   });
 
   it('routes member navigation to dedicated /app/member/* routes and resolves legacy ?tab= redirects without loops', () => {

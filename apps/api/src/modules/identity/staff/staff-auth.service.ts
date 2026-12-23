@@ -227,6 +227,58 @@ export class StaffAuthService {
     };
   }
 
+  async changePassword(params: {
+    gymId: string;
+    userId: string;
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ changed: true }> {
+    const { gymId, userId, currentPassword, newPassword } = params;
+    const newHash = await this.passwordHash.hashSecret(newPassword);
+
+    const outcome = await runWithTenantContext(this.prisma, gymId, async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true, gymId: true, passwordHash: true, isActive: true },
+      });
+      if (!user || user.gymId !== gymId || !user.isActive || !user.passwordHash) {
+        return { ok: false as const };
+      }
+
+      const valid = await this.passwordHash.verifySecret(user.passwordHash, currentPassword);
+      if (!valid) {
+        return { ok: false as const };
+      }
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash: newHash, updatedAt: new Date() },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          id: generateUuidV7(),
+          gymId,
+          actorUserId: userId,
+          action: 'AUTH_PASSWORD_CHANGED',
+          targetType: 'user',
+          targetId: userId,
+        },
+      });
+
+      return { ok: true as const };
+    });
+
+    if (!outcome.ok) {
+      throw new UnauthorizedException({
+        errorCode: 'INVALID_CURRENT_PASSWORD',
+        message: 'Current password is incorrect.',
+      });
+    }
+
+    return { changed: true };
+  }
+
   /**
    * Shared atomic credential verification + 5-attempt lockout helper for staff login
    * and owner MFA recovery initiation. Locks the user row via SELECT ... FOR UPDATE

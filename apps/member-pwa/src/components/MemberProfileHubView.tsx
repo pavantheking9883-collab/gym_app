@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CreditCard,
   IdCard,
+  Lock,
   QrCode,
   Target,
   TrendingUp,
@@ -37,6 +38,54 @@ export function MemberProfileHubView() {
   const [profile, setProfile] = useState<SafeMemberProfileDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Change password state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [pwErr, setPwErr] = useState<string | null>(null);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwMsg(null);
+    setPwErr(null);
+    if (newPassword.length < 8) {
+      setPwErr('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwErr('New password and confirm password do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/v1/auth/password/change`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${session.accessToken ?? ''}`,
+        },
+        credentials: 'include',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) {
+        setPwErr(json.message ?? `Failed to change password (${res.status}).`);
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwMsg('Password updated successfully!');
+    } catch {
+      setPwErr('Unable to reach server. Please try again.');
+    } finally {
+      setPwSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!session.accessToken) return;
@@ -194,6 +243,59 @@ export function MemberProfileHubView() {
             </div>
           ))}
         </div>
+      </SurfaceCard>
+
+      {/* Change Password */}
+      <SurfaceCard title="Change Password" subtitle="Update your account login password">
+        <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-2.5 text-xs">
+          {pwErr ? (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-rose-300">
+              {pwErr}
+            </div>
+          ) : null}
+          {pwMsg ? (
+            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2 text-emerald-300">
+              {pwMsg}
+            </div>
+          ) : null}
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            placeholder="Current password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-2"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            placeholder="New password (min 8 chars)"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-2"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            placeholder="Confirm new password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-2"
+          />
+          <button
+            type="submit"
+            disabled={pwSaving}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] py-2 font-extrabold text-black disabled:opacity-60"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span>{pwSaving ? 'Updating...' : 'Update Password'}</span>
+          </button>
+        </form>
       </SurfaceCard>
     </div>
   );

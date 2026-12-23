@@ -88,6 +88,15 @@ export const staffLoginSchema = z
   })
   .strict();
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(8).max(128),
+    newPassword: z.string().min(8).max(128),
+  })
+  .strict();
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 export const mfaCodeBodySchema = z
   .object({
     code: totpCodeSchema,
