@@ -242,11 +242,20 @@ export function resolveLegacyMemberTabRedirect(
   return qs ? `${targetBase}?${qs}` : targetBase;
 }
 
+const WORKSPACE_ROOT_ROUTES = new Set([
+  '/app/member',
+  '/app/trainer',
+  '/app/staff',
+  '/app/admin',
+  '/app/owner',
+]);
+
 export function isNavItemActive(pathname: string | null | undefined, itemHref: string): boolean {
   if (!pathname) return false;
-  const cleanHref = itemHref.split('#')[0]?.split('?')[0] ?? itemHref;
-  if (cleanHref === '/app/member') {
-    return pathname === '/app/member';
+  if (itemHref.includes('#')) return false;
+  const cleanHref = itemHref.split('?')[0] ?? itemHref;
+  if (WORKSPACE_ROOT_ROUTES.has(cleanHref)) {
+    return pathname === cleanHref;
   }
   return pathname === cleanHref || pathname.startsWith(`${cleanHref}/`);
 }

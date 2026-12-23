@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   Bell,
+  BellRing,
   ChevronRight,
   CreditCard,
   Dumbbell,
   IdCard,
+  Phone,
   QrCode,
   ShieldCheck,
   UserCheck,
@@ -15,6 +18,12 @@ import {
 } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
 import { SurfaceCard } from '@gym/ui';
+import {
+  getExpiryBucket,
+  getSampleMemberRenewals,
+  loadSentRenewalAlerts,
+  markRenewalAlertSent,
+} from '../lib/owner-expiry-data';
 import { useAuthSession } from './AuthSessionProvider';
 import { DailyRemindersCard } from './DailyRemindersCard';
 import { EditableDietPlanCard } from './EditableDietPlanCard';
@@ -45,6 +54,31 @@ export function AdminOwnerDashboardHub({ workspace }: AdminOwnerDashboardHubProp
   const [activeTab, setActiveTab] = useState<
     'overview' | 'members' | 'registrations' | 'reminders'
   >('overview');
+  const [sentAlerts, setSentAlerts] = useState<Record<string, string>>({});
+  const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
+
+  const renewalMembers = useMemo(() => getSampleMemberRenewals(), []);
+  const todayExpiring = useMemo(
+    () => renewalMembers.filter((m) => getExpiryBucket(m.daysUntilExpiry) === 'TODAY'),
+    [renewalMembers],
+  );
+  const soonExpiring = useMemo(
+    () => renewalMembers.filter((m) => getExpiryBucket(m.daysUntilExpiry) === 'SOON'),
+    [renewalMembers],
+  );
+  const totalDueRenewals = todayExpiring.length + soonExpiring.length;
+
+  useEffect(() => {
+    setSentAlerts(loadSentRenewalAlerts());
+  }, []);
+
+  function handleSendRenewalAlert(memberId: string, fullName: string, expiryLabel: string) {
+    const next = markRenewalAlertSent(memberId);
+    setSentAlerts(next);
+    setAlertFeedback(
+      `Renewal alert queued for ${fullName} (${expiryLabel}).`,
+    );
+  }
 
   const basePath = workspace === 'owner' ? '/app/owner' : '/app/admin';
   const canReadFinancial = session.permissions.includes('report:read_financial');
@@ -164,6 +198,143 @@ export function AdminOwnerDashboardHub({ workspace }: AdminOwnerDashboardHubProp
 
       {activeTab === 'overview' ? (
         <div className="space-y-4">
+          {alertFeedback ? (
+            <div
+              role="status"
+              className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300"
+            >
+              {alertFeedback}
+            </div>
+          ) : null}
+
+          {/* Renewal Alert Summary Box — Clickable to open Memberships with Expiring filter */}
+          <Link
+            href={`${basePath}/memberships?filter=expiring`}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/10 p-4 transition hover:bg-[var(--brand-primary)]/15"
+          >
+            <div className="space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
+                <BellRing className="h-4 w-4" />
+                Membership Renewals Due
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span className="rounded-full border border-rose-500/50 bg-rose-500/20 px-2.5 py-0.5 text-rose-200">
+                  Today: {todayExpiring.length}
+                </span>
+                <span className="rounded-full border border-amber-500/50 bg-amber-500/20 px-2.5 py-0.5 text-amber-200">
+                  Next 2 Days: {soonExpiring.length}
+                </span>
+                <span className="text-[var(--text-primary)]">
+                  Total Due: {totalDueRenewals}
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Tap to open Memberships with expiry filter, batch counts &amp; renewal alerts
+              </p>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-[var(--brand-primary)]" />
+          </Link>
+
+          {/* RED: Expiring TODAY */}
+          <section className="space-y-2.5 rounded-2xl border border-rose-500/50 bg-rose-500/10 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-300">
+                <AlertTriangle className="h-4 w-4" />
+                Expiring Today ({todayExpiring.length})
+              </h2>
+              <Link
+                href={`${basePath}/memberships?filter=today`}
+                className="text-[11px] font-bold text-rose-200 underline"
+              >
+                View All
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {todayExpiring.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-black/50 p-3 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-extrabold text-white">
+                      {m.fullName}{' '}
+                      <span className="font-mono text-[10px] text-rose-300">({m.memberCode})</span>
+                    </p>
+                    <p className="inline-flex items-center gap-1 text-[11px] text-neutral-300">
+                      <Phone className="h-3 w-3 text-rose-300" />
+                      {m.phone} · {m.batch}
+                    </p>
+                    <p className="text-[10px] font-bold text-rose-300">
+                      {m.planName} · ₹{m.amountRupees.toLocaleString('en-IN')} · {m.expiryLabel}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSendRenewalAlert(m.id, m.fullName, m.expiryLabel)}
+                    className={`shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold transition ${
+                      sentAlerts[m.id]
+                        ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        : 'bg-rose-500 text-white hover:brightness-110'
+                    }`}
+                  >
+                    {sentAlerts[m.id] ? `Sent (${sentAlerts[m.id]})` : 'Send Renewal Alert'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ORANGE: Expiring Tomorrow / Day After Tomorrow */}
+          <section className="space-y-2.5 rounded-2xl border border-orange-500/50 bg-orange-500/10 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-orange-300">
+                <AlertTriangle className="h-4 w-4" />
+                Expiring Tomorrow / Day After ({soonExpiring.length})
+              </h2>
+              <Link
+                href={`${basePath}/memberships?filter=soon`}
+                className="text-[11px] font-bold text-orange-200 underline"
+              >
+                View All
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {soonExpiring.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/40 bg-black/50 p-3 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-extrabold text-white">
+                      {m.fullName}{' '}
+                      <span className="font-mono text-[10px] text-orange-300">
+                        ({m.memberCode})
+                      </span>
+                    </p>
+                    <p className="inline-flex items-center gap-1 text-[11px] text-neutral-300">
+                      <Phone className="h-3 w-3 text-orange-300" />
+                      {m.phone} · {m.batch}
+                    </p>
+                    <p className="text-[10px] font-bold text-orange-300">
+                      {m.planName} · ₹{m.amountRupees.toLocaleString('en-IN')} · {m.expiryLabel}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSendRenewalAlert(m.id, m.fullName, m.expiryLabel)}
+                    className={`shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold transition ${
+                      sentAlerts[m.id]
+                        ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        : 'bg-orange-500 text-black hover:brightness-110'
+                    }`}
+                  >
+                    {sentAlerts[m.id] ? `Sent (${sentAlerts[m.id]})` : 'Send Renewal Alert'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* Sample KPI Strip */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {SAMPLE_OVERVIEW_METRICS.map((m) => (
