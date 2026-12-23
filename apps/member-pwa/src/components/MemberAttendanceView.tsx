@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, CheckCircle2, Copy, QrCode, RefreshCw, X } from 'lucide-react';
+import { Camera, Check, CheckCircle2, RefreshCw, X } from 'lucide-react';
 import { ApiClientError, GymApiClient } from '@gym/api-client';
 import type { AttendanceQrTokenDto, AttendanceRecordDto, AttendanceSummaryDto } from '@gym/types';
 import { SurfaceCard } from '@gym/ui';
@@ -25,7 +25,6 @@ export function MemberAttendanceView() {
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Wall QR Scanner & Auto Check-In state
   const [wallStatus, setWallStatus] = useState<string | null>(null);
@@ -145,7 +144,6 @@ export function MemberAttendanceView() {
       const issued = await api.getMyAttendanceQrToken();
       setQr(issued);
       setSecondsLeft(issued.ttlSeconds);
-      setCopied(false);
       setError(null);
     } catch (err) {
       if (err instanceof ApiClientError && err.statusCode === 401) {
@@ -174,17 +172,6 @@ export function MemberAttendanceView() {
       setLoading(false);
     }
   }, [api, session.accessToken, handleUnauthorized]);
-
-  async function handleCopyToken() {
-    if (!qr?.token) return;
-    try {
-      await navigator.clipboard.writeText(qr.token);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard unavailable
-    }
-  }
 
   useEffect(() => {
     void refreshQr();
@@ -295,20 +282,24 @@ export function MemberAttendanceView() {
       </SurfaceCard>
 
       <SurfaceCard
-        title="Check-In QR Pass"
-        subtitle="Short-lived signed token (60s TTL, single-use replay protected)"
+        title="My Check-In Pass"
+        subtitle="Show this QR pass to gym staff if needed"
       >
-        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[var(--brand-primary)]/15 text-[var(--brand-primary)]">
-              <QrCode className="h-8 w-8" />
-            </span>
-            <div>
-              <p className="font-mono text-sm font-bold text-[var(--brand-primary)]">
+        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
+            {qr?.token ? (
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&data=${encodeURIComponent(qr.token)}`}
+                alt="Member Check-In QR Pass"
+                className="h-28 w-28 shrink-0 rounded-xl border border-[var(--brand-primary)]/40 bg-white p-1"
+              />
+            ) : null}
+            <div className="text-center sm:text-left">
+              <p className="font-mono text-base font-extrabold text-[var(--brand-primary)]">
                 {qr?.memberCode ?? '—'}
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
-                {secondsLeft > 0 ? `Expires in ${secondsLeft}s` : 'Token expired — refresh to scan'}
+                {secondsLeft > 0 ? `Active · refreshes in ${secondsLeft}s` : 'Pass expired — tap refresh'}
               </p>
             </div>
           </div>
@@ -319,28 +310,9 @@ export function MemberAttendanceView() {
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-4 py-2 text-xs font-bold text-black"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh QR Token</span>
+            <span>Refresh Pass</span>
           </button>
         </div>
-
-        {qr ? (
-          <div className="mt-4 space-y-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                Signed Check-In Token (Present to Staff Scanner)
-              </p>
-              <button
-                type="button"
-                onClick={() => void handleCopyToken()}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--brand-primary)]/40 px-2 py-1 text-[10px] font-bold text-[var(--brand-primary)]"
-              >
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-            <p className="break-all font-mono text-[11px] text-[var(--text-primary)]">{qr.token}</p>
-          </div>
-        ) : null}
       </SurfaceCard>
 
       {summary ? (
