@@ -84,7 +84,18 @@ export default function PublicHomepage() {
         return;
       }
       if (json.data.authLevel && json.data.authLevel !== 'FULL') {
-        router.push('/login');
+        try {
+          window.sessionStorage.setItem(
+            'tfci_pending_mfa',
+            JSON.stringify({
+              accessToken: json.data.accessToken,
+              authLevel: json.data.authLevel,
+            }),
+          );
+        } catch {
+          // Ignore storage restrictions; /login will still allow manual sign-in.
+        }
+        router.push('/login?mfa=1');
         return;
       }
       const next = await establishSession(json.data.accessToken);

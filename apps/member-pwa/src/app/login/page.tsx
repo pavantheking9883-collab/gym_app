@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Dumbbell } from 'lucide-react';
@@ -52,6 +52,61 @@ export default function UnifiedLoginPage() {
     setUseRecoveryMode(false);
     setRecoveryCode('');
   }
+
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = window.sessionStorage.getItem('tfci_pending_mfa');
+      if (raw) {
+        window.sessionStorage.removeItem('tfci_pending_mfa');
+      }
+    } catch {
+      return;
+    }
+    if (!raw) return;
+
+    let parsed: { accessToken?: string; authLevel?: string } | null = null;
+    try {
+      parsed = JSON.parse(raw) as { accessToken?: string; authLevel?: string };
+    } catch {
+      return;
+    }
+    const token = parsed?.accessToken;
+    const nextStep = resolveStaffLoginNextStep(parsed?.authLevel);
+    if (!token || nextStep === 'FULL') return;
+
+    setMode('staff');
+    setError(null);
+
+    if (nextStep === 'MFA_ENROLLMENT_REQUIRED') {
+      setSubmitting(true);
+      void requestMfaEnrollment(apiBaseUrl, token)
+        .then((enrollRes) => {
+          if (!enrollRes.ok || !enrollRes.data) {
+            setError(enrollRes.message ?? 'Unable to initialize MFA enrollment.');
+            return;
+          }
+          setMfaPendingToken(token);
+          setMfaStep('MFA_ENROLLMENT_REQUIRED');
+          setEnrollmentData(enrollRes.data);
+          setTotpCode('');
+        })
+        .catch(() => {
+          setError('Network error initializing MFA enrollment');
+        })
+        .finally(() => {
+          setSubmitting(false);
+        });
+      return;
+    }
+
+    setMfaPendingToken(token);
+    setMfaStep('MFA_PENDING');
+    setEnrollmentData(null);
+    setTotpCode('');
+    setUseRecoveryMode(false);
+    setRecoveryCode('');
+  }, [apiBaseUrl]);
 
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
