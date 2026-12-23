@@ -5,12 +5,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ArrowLeft,
+  CreditCard,
   Dumbbell,
   Home,
+  IdCard,
   LogOut,
   Menu,
+  QrCode,
+  Settings,
   ShieldAlert,
   User,
+  Users,
   Utensils,
 } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
@@ -41,10 +46,19 @@ function renderNavIcon(key: string) {
     case 'nutrition':
       return <Utensils className="h-4 w-4 shrink-0" />;
     case 'profile':
-    case 'members':
-    case 'memberships':
-    case 'staff':
       return <User className="h-4 w-4 shrink-0" />;
+    case 'members':
+    case 'staff':
+      return <Users className="h-4 w-4 shrink-0" />;
+    case 'memberships':
+      return <IdCard className="h-4 w-4 shrink-0" />;
+    case 'attendance':
+      return <QrCode className="h-4 w-4 shrink-0" />;
+    case 'payments':
+    case 'financials':
+      return <CreditCard className="h-4 w-4 shrink-0" />;
+    case 'settings':
+      return <Settings className="h-4 w-4 shrink-0" />;
     default:
       return <Dumbbell className="h-4 w-4 shrink-0" />;
   }
