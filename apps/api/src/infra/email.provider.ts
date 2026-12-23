@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as nodemailer from 'nodemailer';
 import type { EmailDeliveryStatus } from '@gym/types';
 
 export interface OutboundEmailMessage {
@@ -36,9 +37,44 @@ export class ConfigurableEmailProvider implements EmailProvider {
   constructor(private readonly configService: ConfigService) {}
 
   async send(message: OutboundEmailMessage): Promise<EmailSendResult> {
+    const smtpUser = this.configService.get<string>('SMTP_USER');
+    const smtpPass = this.configService.get<string>('SMTP_PASS');
+    const fromAddress = this.configService.get<string>('EMAIL_FROM_ADDRESS') ?? smtpUser;
+
+    // 1. Direct Gmail / SMTP transport (preferred when SMTP_USER & SMTP_PASS are configured)
+    if (smtpUser && smtpPass && fromAddress) {
+      const smtpHost = this.configService.get<string>('SMTP_HOST') ?? 'smtp.gmail.com';
+      const smtpPort = Number(this.configService.get<string>('SMTP_PORT') ?? '465');
+      try {
+        const transporter = nodemailer.createTransport({
+          host: smtpHost,
+          port: smtpPort,
+          secure: smtpPort === 465,
+          auth: {
+            user: smtpUser,
+            pass: smtpPass.replace(/\s+/g, ''),
+          },
+          connectionTimeout: 10000,
+          socketTimeout: 10000,
+        });
+        await transporter.sendMail({
+          from: fromAddress,
+          to: message.to,
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+        });
+        return { status: 'SENT' };
+      } catch (error) {
+        const errName = error instanceof Error ? error.name : 'UnknownError';
+        this.logger.error(`SMTP email delivery failed: ${errName}`);
+        return { status: 'FAILED', error: `SMTP_SEND_${errName}` };
+      }
+    }
+
+    // 2. Fallback: HTTPS transactional email API (e.g. Resend)
     const apiUrl = this.configService.get<string>('EMAIL_PROVIDER_API_URL');
     const apiKey = this.configService.get<string>('EMAIL_PROVIDER_API_KEY');
-    const fromAddress = this.configService.get<string>('EMAIL_FROM_ADDRESS');
 
     if (!apiUrl || !apiKey || !fromAddress) {
       return { status: 'UNAVAILABLE', error: 'EMAIL_PROVIDER_NOT_CONFIGURED' };
