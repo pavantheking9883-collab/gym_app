@@ -270,7 +270,7 @@ export default function PublicHomepage() {
                         required
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="8919694962 or Email / ID"
+                        placeholder="Mobile number, email, or Login ID"
                         className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] py-2.5 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--brand-primary)]"
                       />
                     </div>

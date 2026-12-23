@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { QrCode, RefreshCw } from 'lucide-react';
-import { GymApiClient } from '@gym/api-client';
+import { Check, Copy, QrCode, RefreshCw } from 'lucide-react';
+import { ApiClientError, GymApiClient } from '@gym/api-client';
 import type { AttendanceQrTokenDto, AttendanceRecordDto, AttendanceSummaryDto } from '@gym/types';
 import { SurfaceCard } from '@gym/ui';
 import { useAuthSession } from './AuthSessionProvider';
 
 export function MemberAttendanceView() {
-  const { session, apiBaseUrl, locale } = useAuthSession();
+  const { session, apiBaseUrl, locale, handleUnauthorized } = useAuthSession();
   const api = useMemo(
     () =>
       new GymApiClient({
@@ -25,6 +25,7 @@ export function MemberAttendanceView() {
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const refreshQr = useCallback(async () => {
     if (!session.accessToken) return;
@@ -32,25 +33,46 @@ export function MemberAttendanceView() {
       const issued = await api.getMyAttendanceQrToken();
       setQr(issued);
       setSecondsLeft(issued.ttlSeconds);
+      setCopied(false);
       setError(null);
     } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        handleUnauthorized();
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Unable to generate check-in QR token');
     }
-  }, [api, session.accessToken]);
+  }, [api, session.accessToken, handleUnauthorized]);
 
   const loadHistory = useCallback(async () => {
     if (!session.accessToken) return;
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getMyAttendance();
       setRecords(data.records);
       setSummary(data.summary);
     } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        handleUnauthorized();
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Unable to load attendance history');
     } finally {
       setLoading(false);
     }
-  }, [api, session.accessToken]);
+  }, [api, session.accessToken, handleUnauthorized]);
+
+  async function handleCopyToken() {
+    if (!qr?.token) return;
+    try {
+      await navigator.clipboard.writeText(qr.token);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  }
 
   useEffect(() => {
     void refreshQr();
@@ -102,9 +124,19 @@ export function MemberAttendanceView() {
 
         {qr ? (
           <div className="mt-4 space-y-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Signed Check-In Token (Present to Staff Scanner)
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                Signed Check-In Token (Present to Staff Scanner)
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleCopyToken()}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--brand-primary)]/40 px-2 py-1 text-[10px] font-bold text-[var(--brand-primary)]"
+              >
+                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
             <p className="break-all font-mono text-[11px] text-[var(--text-primary)]">{qr.token}</p>
           </div>
         ) : null}

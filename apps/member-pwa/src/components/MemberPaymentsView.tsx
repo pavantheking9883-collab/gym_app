@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Receipt, Send } from 'lucide-react';
-import { GymApiClient } from '@gym/api-client';
+import { ApiClientError, GymApiClient } from '@gym/api-client';
 import type {
   GymUpiConfigDto,
   ManualUpiSubmissionDto,
@@ -17,7 +17,7 @@ function formatInr(paise: number): string {
 }
 
 export function MemberPaymentsView() {
-  const { session, apiBaseUrl, locale } = useAuthSession();
+  const { session, apiBaseUrl, locale, handleUnauthorized } = useAuthSession();
   const api = useMemo(
     () =>
       new GymApiClient({
@@ -51,16 +51,20 @@ export function MemberPaymentsView() {
       setReceipts(data.receipts);
       setUpiConfig(data.upiConfig);
       const firstOpen = data.orders.find((o) => o.status !== 'PAID' && o.status !== 'CANCELLED');
-      if (firstOpen && !selectedOrderId) {
-        setSelectedOrderId(firstOpen.id);
-        setAmountRupees(String(firstOpen.remainingDuePaise / 100));
+      if (firstOpen) {
+        setSelectedOrderId((prev) => prev || firstOpen.id);
+        setAmountRupees((prev) => prev || String(firstOpen.remainingDuePaise / 100));
       }
     } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        handleUnauthorized();
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Unable to load payment records');
     } finally {
       setLoading(false);
     }
-  }, [api, session.accessToken, selectedOrderId]);
+  }, [api, session.accessToken, handleUnauthorized]);
 
   useEffect(() => {
     void loadPayments();
@@ -69,11 +73,16 @@ export function MemberPaymentsView() {
   async function handleSubmitUpi(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedOrderId) return;
+    const parsedAmount = Number(amountRupees);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError('Please enter a valid positive amount in INR.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setFeedback(null);
     try {
-      const paise = Math.round(Number(amountRupees) * 100);
+      const paise = Math.round(parsedAmount * 100);
       await api.submitManualUpi({
         orderId: selectedOrderId,
         submittedAmountPaise: paise,
@@ -84,6 +93,10 @@ export function MemberPaymentsView() {
       setFeedback('UPI reference submitted for manual verification. Membership activates only after admin/owner approval.');
       await loadPayments();
     } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        handleUnauthorized();
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to submit UPI payment reference');
     } finally {
       setSubmitting(false);

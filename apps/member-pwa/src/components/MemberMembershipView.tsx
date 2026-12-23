@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, CreditCard, IdCard, Snowflake } from 'lucide-react';
-import { GymApiClient } from '@gym/api-client';
+import { ApiClientError, GymApiClient } from '@gym/api-client';
 import type {
   FreezeRequestDto,
   MembershipPlanDto,
@@ -17,7 +17,7 @@ function formatInr(paise: number): string {
 }
 
 export function MemberMembershipView() {
-  const { session, apiBaseUrl, locale } = useAuthSession();
+  const { session, apiBaseUrl, locale, handleUnauthorized } = useAuthSession();
   const api = useMemo(
     () =>
       new GymApiClient({
@@ -61,11 +61,15 @@ export function MemberMembershipView() {
       setMemberName(mine.memberName);
       setPlans(availablePlans);
     } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        handleUnauthorized();
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Unable to load membership details');
     } finally {
       setLoading(false);
     }
-  }, [api, session.accessToken]);
+  }, [api, session.accessToken, handleUnauthorized]);
 
   useEffect(() => {
     void loadData();
@@ -90,6 +94,10 @@ export function MemberMembershipView() {
   async function handleFreezeSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!current) return;
+    if (freezeStart && freezeEnd && freezeEnd < freezeStart) {
+      setError('Freeze end date cannot be earlier than start date.');
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     setError(null);

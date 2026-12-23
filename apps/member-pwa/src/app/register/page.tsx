@@ -2,14 +2,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { getDictionary } from '@gym/localization';
-import { FoundationControls, SurfaceCard } from '@gym/ui';
+import { SurfaceCard } from '@gym/ui';
 import { useAuthSession } from '../../components/AuthSessionProvider';
 import { isAdultDobKolkata } from '../../lib/unified-auth';
 
 export default function MemberRegisterPage() {
-  const { session, apiBaseUrl, locale, theme, toggleLocale, toggleTheme, establishSession } =
-    useAuthSession();
+  const { session, apiBaseUrl, locale, establishSession } = useAuthSession();
   const t = getDictionary(locale).unifiedPwa;
 
   // Member-only OTP verification + M2-C1 18+ onboarding (no public role selector)
@@ -127,16 +127,17 @@ export default function MemberRegisterPage() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-6 text-[var(--text-primary)]">
       <div className="mx-auto max-w-md space-y-4">
-        <div className="flex items-center justify-between">
-          <Link href="/" className="text-sm font-extrabold">
-            TFC <span className="text-[var(--brand-primary)]">I</span>
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-white transition hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back</span>
           </Link>
-          <FoundationControls
-            locale={locale}
-            theme={theme}
-            onToggleLocale={toggleLocale}
-            onToggleTheme={toggleTheme}
-          />
+          <span className="text-xs font-extrabold tracking-tight text-white">
+            TFC <span className="text-[var(--brand-primary)]">I</span> GYM
+          </span>
         </div>
 
         <SurfaceCard title={t.registerTitle} subtitle={t.registerSubtitle}>
