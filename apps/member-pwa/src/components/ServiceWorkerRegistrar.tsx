@@ -2,6 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { BellRing, X } from 'lucide-react';
+import {
+  isNativeApp,
+  requestAppNotificationPermission,
+  sendImmediateAppNotification,
+  syncNativeDailyAlarms,
+} from '../lib/native-notifications';
+import { loadReminders, loadWaterReminder } from '../lib/tfci-planner-store';
 
 export function ServiceWorkerRegistrar() {
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
@@ -13,11 +20,19 @@ export function ServiceWorkerRegistrar() {
       });
     }
 
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (Notification.permission !== 'default') return;
+    // Always sync native Android alarms on launch if running inside the APK
+    if (isNativeApp()) {
+      void syncNativeDailyAlarms(loadReminders(), loadWaterReminder());
+    }
+
+    if (typeof window === 'undefined') return;
+    if (!isNativeApp() && (!('Notification' in window) || Notification.permission !== 'default')) {
+      return;
+    }
 
     try {
       if (window.sessionStorage.getItem('tfci_notif_dismissed') === '1') return;
+      if (isNativeApp() && window.localStorage.getItem('tfci_notif_granted') === '1') return;
     } catch {
       // Ignore storage errors
     }
@@ -31,24 +46,19 @@ export function ServiceWorkerRegistrar() {
 
   async function handleAllowNotifications() {
     setShowNotifPrompt(false);
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
     try {
-      const result = await Notification.requestPermission();
+      const result = await requestAppNotificationPermission();
       if (result === 'granted') {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.ready.catch(() => null);
-          if (reg && 'showNotification' in reg) {
-            await reg.showNotification('TFC I GYM Alerts Active', {
-              body: "Hey Hero, notifications are ON! You'll get your 5:00 AM wake-up, meal & water reminders.",
-              icon: '/images/app-logo.png',
-            });
-            return;
-          }
+        try {
+          window.localStorage.setItem('tfci_notif_granted', '1');
+        } catch {
+          // Ignore storage errors
         }
-        new Notification('TFC I GYM Alerts Active', {
-          body: "Hey Hero, notifications are ON! You'll get your 5:00 AM wake-up, meal & water reminders.",
-          icon: '/images/app-logo.png',
-        });
+        await syncNativeDailyAlarms(loadReminders(), loadWaterReminder());
+        await sendImmediateAppNotification(
+          'TFC I GYM Alerts Active',
+          "Hey Hero, notifications are ON! You'll get your 5:00 AM wake-up, meal & water reminders.",
+        );
       }
     } catch {
       // Ignore permission dialog errors on unsupported browsers
