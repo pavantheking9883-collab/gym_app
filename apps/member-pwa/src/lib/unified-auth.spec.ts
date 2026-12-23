@@ -152,7 +152,6 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
       'login-member-gym-id',
       'login-member-phone',
       'login-member-otp',
-      'login-staff-gym-slug',
       'login-staff-identifier',
       'login-staff-password',
       'login-staff-totp',
@@ -164,7 +163,6 @@ describe('Unified Gym PWA Phase 1 Foundation', () => {
     }
 
     const registerIds = [
-      'register-gym-id',
       'register-phone',
       'register-otp',
       'register-full-name',

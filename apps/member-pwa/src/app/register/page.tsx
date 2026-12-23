@@ -13,7 +13,9 @@ export default function MemberRegisterPage() {
   const t = getDictionary(locale).unifiedPwa;
 
   // Member-only OTP verification + M2-C1 18+ onboarding (no public role selector)
-  const [gymId, setGymId] = useState('');
+  const [gymId] = useState(
+    process.env.NEXT_PUBLIC_DEFAULT_GYM_ID ?? '01900000-0000-7000-0000-000000000001',
+  );
   const [phone, setPhone] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
@@ -164,24 +166,6 @@ export default function MemberRegisterPage() {
             {!session.accessToken ? (
               !challengeId ? (
                 <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="register-gym-id"
-                      className="mb-1 block text-[var(--text-secondary)]"
-                    >
-                      {t.gymIdLabel}
-                    </label>
-                    <input
-                      id="register-gym-id"
-                      name="gymId"
-                      type="text"
-                      autoComplete="organization"
-                      required
-                      value={gymId}
-                      onChange={(e) => setGymId(e.target.value)}
-                      className="w-full rounded border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-2"
-                    />
-                  </div>
                   <div>
                     <label
                       htmlFor="register-phone"

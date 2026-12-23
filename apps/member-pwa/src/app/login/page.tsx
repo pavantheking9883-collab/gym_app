@@ -32,7 +32,7 @@ export default function UnifiedLoginPage() {
   const [otpCode, setOtpCode] = useState('');
 
   // Password Login + Staff TOTP MFA state (defaults to tfci-gym)
-  const [gymSlug, setGymSlug] = useState(process.env.NEXT_PUBLIC_DEFAULT_GYM_SLUG ?? 'tfci-gym');
+  const [gymSlug] = useState(process.env.NEXT_PUBLIC_DEFAULT_GYM_SLUG ?? 'tfci-gym');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [confirmDeviceReplace, setConfirmDeviceReplace] = useState(false);
@@ -474,24 +474,6 @@ export default function UnifiedLoginPage() {
               )
             ) : mfaStep === 'NONE' || !mfaPendingToken ? (
               <form onSubmit={(e) => void handleStaffLogin(e)} className="space-y-3 text-xs">
-                <div>
-                  <label
-                    htmlFor="login-staff-gym-slug"
-                    className="mb-1 block text-[var(--text-secondary)]"
-                  >
-                    {t.gymSlugLabel}
-                  </label>
-                  <input
-                    id="login-staff-gym-slug"
-                    name="gymSlug"
-                    type="text"
-                    autoComplete="organization"
-                    required
-                    value={gymSlug}
-                    onChange={(e) => setGymSlug(e.target.value)}
-                    className="w-full rounded border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-2"
-                  />
-                </div>
                 <div>
                   <label
                     htmlFor="login-staff-identifier"
