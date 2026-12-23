@@ -37,11 +37,46 @@ export class ConfigurableEmailProvider implements EmailProvider {
   constructor(private readonly configService: ConfigService) {}
 
   async send(message: OutboundEmailMessage): Promise<EmailSendResult> {
+    const brevoApiKey = this.configService.get<string>('BREVO_API_KEY');
     const smtpUser = this.configService.get<string>('SMTP_USER');
     const smtpPass = this.configService.get<string>('SMTP_PASS');
     const fromAddress = this.configService.get<string>('EMAIL_FROM_ADDRESS') ?? smtpUser;
 
-    // 1. Direct Gmail / SMTP transport (preferred when SMTP_USER & SMTP_PASS are configured)
+    // 1. Brevo HTTPS REST API (Port 443 — never blocked on cloud free tiers like Render)
+    if (brevoApiKey && fromAddress) {
+      const match = fromAddress.match(/^(.*?)\s*<([^>]+)>$/);
+      const senderName = match ? match[1]?.trim() || 'TFC I GYM' : 'TFC I GYM';
+      const senderEmail = match ? match[2]?.trim() || fromAddress : fromAddress;
+      try {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'content-type': 'application/json',
+            'api-key': brevoApiKey.trim(),
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: [{ email: message.to }],
+            subject: message.subject,
+            textContent: message.text,
+            htmlContent: message.html,
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+          this.logger.error(`Brevo email delivery failed with HTTP ${response.status}`);
+          return { status: 'FAILED', error: `BREVO_HTTP_${response.status}` };
+        }
+        return { status: 'SENT' };
+      } catch (error) {
+        const errName = error instanceof Error ? error.name : 'UnknownError';
+        this.logger.error(`Brevo email delivery failed: ${errName}`);
+        return { status: 'FAILED', error: `BREVO_SEND_${errName}` };
+      }
+    }
+
+    // 2. Direct Gmail / SMTP transport (when SMTP_USER & SMTP_PASS are configured and ports open)
     if (smtpUser && smtpPass && fromAddress) {
       const smtpHost = this.configService.get<string>('SMTP_HOST') ?? 'smtp.gmail.com';
       const smtpPort = Number(this.configService.get<string>('SMTP_PORT') ?? '465');
