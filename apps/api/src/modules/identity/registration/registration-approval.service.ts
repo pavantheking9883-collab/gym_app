@@ -572,7 +572,9 @@ export class RegistrationApprovalService {
     attemptNumber: number;
   }) {
     const supportEmail =
-      this.configService.get<string>('SUPPORT_CONTACT_EMAIL') ?? 'support@gym.invalid';
+      this.configService.get<string>('SUPPORT_EMAIL') ??
+      this.configService.get<string>('SUPPORT_CONTACT_EMAIL') ??
+      'twentyfirstcenturyindiangym@gmail.com';
     const activationUrl = this.buildActivationUrl(params.plaintextToken, params.gymSlug);
     const message = this.buildActivationEmail({
       gymName: params.gymName,

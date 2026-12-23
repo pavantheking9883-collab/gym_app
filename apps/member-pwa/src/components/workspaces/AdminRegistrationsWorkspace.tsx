@@ -49,6 +49,7 @@ export function AdminRegistrationsWorkspace({
   const [statusFilter, setStatusFilter] = useState<RegistrationRequestStatus | ''>('');
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadList = useCallback(async () => {
     if (!accessToken) return;
@@ -75,6 +76,8 @@ export function AdminRegistrationsWorkspace({
   }, [loadList]);
 
   const handleApprove = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
     setError(null);
     setFeedback(null);
     try {
@@ -84,15 +87,21 @@ export function AdminRegistrationsWorkspace({
       );
       await loadList();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Approval failed');
+      const message = err instanceof Error ? err.message : 'Approval failed';
+      setError(message);
+      await loadList();
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleReject = async (id: string) => {
+    if (busyId) return;
     if (rejectReason.trim().length < 3) {
       setError('Please enter a rejection reason (at least 3 characters).');
       return;
     }
+    setBusyId(id);
     setError(null);
     setFeedback(null);
     try {
@@ -103,10 +112,15 @@ export function AdminRegistrationsWorkspace({
       await loadList();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Rejection failed');
+      await loadList();
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleResend = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
     setError(null);
     setFeedback(null);
     try {
@@ -115,6 +129,9 @@ export function AdminRegistrationsWorkspace({
       await loadList();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Resend failed');
+      await loadList();
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -225,16 +242,18 @@ export function AdminRegistrationsWorkspace({
                         <>
                           <button
                             type="button"
+                            disabled={busyId === req.id}
                             onClick={() => void handleApprove(req.id)}
-                            className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-3 py-1.5 font-bold text-black"
+                            className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-3 py-1.5 font-bold text-black disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>{t.approveBtn}</span>
+                            <span>{busyId === req.id ? 'Approving...' : t.approveBtn}</span>
                           </button>
                           <button
                             type="button"
+                            disabled={busyId === req.id}
                             onClick={() => setRejectingId(req.id)}
-                            className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-rose-500/40 px-3 py-1.5 font-semibold text-rose-300"
+                            className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-rose-500/40 px-3 py-1.5 font-semibold text-rose-300 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             <span>{t.rejectBtn}</span>
@@ -246,11 +265,12 @@ export function AdminRegistrationsWorkspace({
                       req.status === 'EXPIRED_INVITATION' ? (
                         <button
                           type="button"
+                          disabled={busyId === req.id}
                           onClick={() => void handleResend(req.id)}
-                          className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-1.5 font-semibold"
+                          className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <Mail className="h-3.5 w-3.5" />
-                          <span>{t.resendBtn}</span>
+                          <span>{busyId === req.id ? 'Sending...' : t.resendBtn}</span>
                         </button>
                       ) : null}
                     </div>
