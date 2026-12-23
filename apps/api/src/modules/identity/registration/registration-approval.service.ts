@@ -169,10 +169,12 @@ export class RegistrationApprovalService {
       '',
       `Welcome to ${params.gymName}, ${params.fullName}! Your registration has been approved and your account is now ACTIVE.`,
       '',
-      `Login with Mobile Number: ${params.phone}`,
-      `Or Email: ${params.email}`,
-      `Or Member Login ID: ${params.loginId}`,
-      `Initial Password: ${params.initialPassword}`,
+      `For login, use any one of the following:`,
+      `- Email: ${params.email}`,
+      `- Mobile Number: ${params.phone}`,
+      `- Member ID: ${params.loginId}`,
+      '',
+      `Password: ${params.initialPassword}`,
       '',
       `Login now: ${params.loginUrl}`,
       '',
@@ -193,19 +195,37 @@ export class RegistrationApprovalService {
     </div>
     <div style="padding:24px;font-size:14px;line-height:1.6;">
       <p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p>
-      <p style="margin:0 0 16px;color:#e4e4e7;">
+      <p style="margin:0 0 18px;color:#e4e4e7;">
         Welcome to <strong>${escapeHtml(params.gymName)}</strong>, ${escapeHtml(params.fullName)}!
-        Your registration has been approved and your account is now <strong>ACTIVE</strong>.
+        Your registration has been approved and your account is now <strong style="color:#4ade80;">ACTIVE</strong>.
       </p>
-      <div style="background:#09090b;border:1px solid #27272a;border-radius:12px;padding:14px 16px;margin:0 0 18px;">
-        <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#a1a1aa;">Your Login Credentials</p>
-        <p style="margin:2px 0;font-size:13px;color:#e4e4e7;"><strong>Mobile:</strong> <span style="color:#facc15;font-family:monospace;">${escapeHtml(params.phone)}</span></p>
-        <p style="margin:2px 0;font-size:13px;color:#e4e4e7;"><strong>Email:</strong> <span style="color:#facc15;font-family:monospace;">${escapeHtml(params.email)}</span></p>
-        <p style="margin:2px 0;font-size:13px;color:#e4e4e7;"><strong>Login ID:</strong> <span style="color:#facc15;font-family:monospace;">${escapeHtml(params.loginId)}</span></p>
-        <p style="margin:8px 0 0;font-size:13px;color:#e4e4e7;"><strong>Password:</strong> <span style="color:#facc15;font-family:monospace;font-size:15px;font-weight:800;">${escapeHtml(params.initialPassword)}</span></p>
+
+      <p style="margin:0 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:#facc15;">
+        For Login, Use Any One Of These:
+      </p>
+
+      <div style="background:#09090b;border:1px solid #facc1555;border-radius:10px;padding:11px 14px;margin:0 0 8px;">
+        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.7px;color:#a1a1aa;">Email</p>
+        <p style="margin:2px 0 0;font-size:15px;font-weight:700;font-family:monospace;color:#facc15;word-break:break-all;">${escapeHtml(params.email)}</p>
       </div>
+
+      <div style="background:#09090b;border:1px solid #facc1555;border-radius:10px;padding:11px 14px;margin:0 0 8px;">
+        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.7px;color:#a1a1aa;">Mobile Number</p>
+        <p style="margin:2px 0 0;font-size:15px;font-weight:700;font-family:monospace;color:#facc15;">${escapeHtml(params.phone)}</p>
+      </div>
+
+      <div style="background:#09090b;border:1px solid #facc1555;border-radius:10px;padding:11px 14px;margin:0 0 14px;">
+        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.7px;color:#a1a1aa;">Member ID</p>
+        <p style="margin:2px 0 0;font-size:15px;font-weight:700;font-family:monospace;color:#facc15;">${escapeHtml(params.loginId)}</p>
+      </div>
+
+      <div style="background:#1c1907;border:2px solid #facc15;border-radius:12px;padding:13px 16px;margin:0 0 20px;text-align:center;">
+        <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:#fef08a;">Password</p>
+        <p style="margin:4px 0 0;font-size:20px;font-weight:800;font-family:monospace;letter-spacing:1px;color:#facc15;">${escapeHtml(params.initialPassword)}</p>
+      </div>
+
       <p style="margin:0 0 20px;text-align:center;">
-        <a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:10px;">
+        <a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;font-size:14px;padding:12px 28px;border-radius:10px;">
           Login to ${escapeHtml(params.gymName)}
         </a>
       </p>
