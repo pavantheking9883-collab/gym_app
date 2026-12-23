@@ -59,8 +59,25 @@ jobs:
       - name: Build Debug APK
         working-directory: apps/mobile-android/android
         run: |
+          mkdir -p ~/.gradle
+          cat <<'EOF' > ~/.gradle/init.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                google()
+                mavenCentral()
+              }
+            }
+            repositories {
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              google()
+              mavenCentral()
+            }
+          }
+          EOF
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --max-workers=2 || ./gradlew assembleDebug --no-daemon --max-workers=2
           cp app/build/outputs/apk/debug/app-debug.apk TFC-I-GYM.apk
 
       - name: Upload APK Artifact
