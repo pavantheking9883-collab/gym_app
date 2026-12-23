@@ -66,9 +66,14 @@ export class ConfigurableEmailProvider implements EmailProvider {
         });
         return { status: 'SENT' };
       } catch (error) {
-        const errName = error instanceof Error ? error.name : 'UnknownError';
-        this.logger.error(`SMTP email delivery failed: ${errName}`);
-        return { status: 'FAILED', error: `SMTP_SEND_${errName}` };
+        const errCode =
+          error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+            ? error.code
+            : error instanceof Error
+              ? error.name
+              : 'UnknownError';
+        this.logger.error(`SMTP email delivery failed: ${errCode}`);
+        return { status: 'FAILED', error: `SMTP_SEND_${errCode}` };
       }
     }
 

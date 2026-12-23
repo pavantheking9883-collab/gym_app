@@ -82,9 +82,13 @@ export function AdminRegistrationsWorkspace({
     setFeedback(null);
     try {
       const res = await apiClient.approveRegistration(id, 'MEMBER');
-      setFeedback(
-        `Approved. Login ID: ${res.invitation.loginId}. Email status: ${res.invitation.deliveryStatus}.`,
-      );
+      if (res.invitation.deliveryStatus === 'SENT') {
+        setFeedback(`Approved! Login ID: ${res.invitation.loginId}. Activation email sent.`);
+      } else {
+        setError(
+          `Approved (Login ID: ${res.invitation.loginId}), but activation email ${res.invitation.deliveryStatus}${res.invitation.lastDeliveryError ? `: ${res.invitation.lastDeliveryError}` : ''}.`,
+        );
+      }
       await loadList();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Approval failed';
@@ -125,7 +129,13 @@ export function AdminRegistrationsWorkspace({
     setFeedback(null);
     try {
       const res = await apiClient.resendActivationEmail(id);
-      setFeedback(`Activation resent. Email status: ${res.invitation.deliveryStatus}.`);
+      if (res.invitation.deliveryStatus === 'SENT') {
+        setFeedback(`Activation email resent successfully to ${res.invitation.email}.`);
+      } else {
+        setError(
+          `Activation email ${res.invitation.deliveryStatus}${res.invitation.lastDeliveryError ? `: ${res.invitation.lastDeliveryError}` : ''}.`,
+        );
+      }
       await loadList();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Resend failed');

@@ -747,10 +747,10 @@ export class RegistrationApprovalService {
         throw new ConflictException('Registration does not have an assigned account');
       }
 
-      const totalCount = await tx.accountActivationInvitation.count({
-        where: { gymId, registrationRequestId: requestId },
+      const sentCount = await tx.accountActivationInvitation.count({
+        where: { gymId, registrationRequestId: requestId, deliveryStatus: 'SENT' },
       });
-      if (totalCount >= MAX_DELIVERY_ATTEMPTS) {
+      if (sentCount >= MAX_DELIVERY_ATTEMPTS) {
         throw new ConflictException('Maximum activation invitation resend limit reached');
       }
 
