@@ -48,36 +48,50 @@ export function PwaInstallBanner() {
     );
   }
 
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--brand-primary)]/35 bg-[var(--bg-surface)] p-3.5">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-black">
-          <Smartphone className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-xs font-extrabold text-[var(--text-primary)]">
-            Install TFC I GYM App
-          </p>
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            {installedMsg
-              ? 'Installed! Open directly from your home screen.'
-              : isIos && !deferredPrompt
-                ? 'Tap Share → Add to Home Screen.'
-                : 'Add to your home screen for instant launch.'}
-          </p>
-        </div>
-      </div>
+  const androidApkUrl =
+    process.env.NEXT_PUBLIC_ANDROID_APK_URL ??
+    'https://github.com/pavantheking9883-collab/gym_app/releases/download/latest-apk/TFC-I-GYM.apk';
 
-      {deferredPrompt ? (
-        <button
-          type="button"
-          onClick={() => void handleInstall()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-extrabold text-black transition hover:brightness-110"
-        >
-          <Download className="h-3.5 w-3.5" />
-          <span>Install</span>
-        </button>
-      ) : null}
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-[var(--brand-primary)]/35 bg-[var(--bg-surface)] p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-black">
+            <Smartphone className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-extrabold text-[var(--text-primary)]">
+              Install TFC I GYM App
+            </p>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              {installedMsg
+                ? 'Installed! Open directly from your home screen.'
+                : isIos && !deferredPrompt
+                  ? 'Tap Share → Add to Home Screen.'
+                  : 'Get direct Android APK for native gym alerts.'}
+            </p>
+          </div>
+        </div>
+
+        {!isIos ? (
+          <a
+            href={androidApkUrl}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-extrabold text-black transition hover:brightness-110"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Download APK</span>
+          </a>
+        ) : deferredPrompt ? (
+          <button
+            type="button"
+            onClick={() => void handleInstall()}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-extrabold text-black transition hover:brightness-110"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Install</span>
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
