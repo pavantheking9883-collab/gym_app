@@ -35,6 +35,77 @@ jobs:
           npm install
           npx cap add android
 
+      - name: Set official TFC I GYM app icon & notification icon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'EOF'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+
+          src = Path("apps/member-pwa/public/images/app-logo.png")
+          res = Path("apps/mobile-android/android/app/src/main/res")
+          logo = Image.open(src).convert("RGBA")
+
+          # Square launcher icon sizes per Android density
+          launcher_sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          fg_sizes = {
+              "mipmap-mdpi": 108,
+              "mipmap-hdpi": 162,
+              "mipmap-xhdpi": 216,
+              "mipmap-xxhdpi": 324,
+              "mipmap-xxxhdpi": 432,
+          }
+
+          for folder, sz in launcher_sizes.items():
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              # Full square icon on black background
+              sq = Image.new("RGBA", (sz, sz), (0, 0, 0, 255))
+              resized = logo.resize((sz, sz), Image.LANCZOS)
+              sq.paste(resized, (0, 0), resized)
+              sq.convert("RGB").save(d / "ic_launcher.png", "PNG")
+
+              # Round icon
+              rnd = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+              mask = Image.new("L", (sz, sz), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, sz - 1, sz - 1), fill=255)
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(d / "ic_launcher_round.png", "PNG")
+
+          for folder, sz in fg_sizes.items():
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              inner = int(sz * 0.68)
+              canvas = Image.new("RGBA", (sz, sz), (0, 0, 0, 255))
+              resized = logo.resize((inner, inner), Image.LANCZOS)
+              offset = (sz - inner) // 2
+              canvas.paste(resized, (offset, offset), resized)
+              canvas.save(d / "ic_launcher_foreground.png", "PNG")
+
+          # Force black adaptive icon background instead of Capacitor blue/white
+          vals = res / "values" / "ic_launcher_background.xml"
+          vals.parent.mkdir(parents=True, exist_ok=True)
+          vals.write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <color name="ic_launcher_background">#000000</color>\n'
+              '</resources>\n'
+          )
+
+          # Monochrome small notification icon (drawable/ic_stat_tfci.png)
+          drawable = res / "drawable"
+          drawable.mkdir(parents=True, exist_ok=True)
+          notif = logo.resize((96, 96), Image.LANCZOS)
+          notif.save(drawable / "ic_stat_tfci.png", "PNG")
+          print("All TFC I GYM Android icons generated successfully.")
+          EOF
+
       - name: Add Android notification permissions to AndroidManifest.xml
         working-directory: apps/mobile-android/android/app/src/main
         run: |
