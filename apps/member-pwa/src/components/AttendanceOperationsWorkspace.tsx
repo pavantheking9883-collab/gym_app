@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { QrCode, UserCheck } from 'lucide-react';
+import { Copy, Download, Printer, QrCode, UserCheck } from 'lucide-react';
 import { GymApiClient } from '@gym/api-client';
 import type { AttendanceRecordDto } from '@gym/types';
 import { SurfaceCard } from '@gym/ui';
@@ -31,6 +31,19 @@ export function AttendanceOperationsWorkspace() {
   const [error, setError] = useState<string | null>(null);
 
   const canAssist = session.permissions.includes('attendance:checkin_assist');
+  const wallCheckinUrl = 'https://tfci-gym-pwa.vercel.app/app/member/attendance?checkin=tfci-gym-wall';
+  const wallQrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(wallCheckinUrl)}`;
+  const [copiedWallUrl, setCopiedWallUrl] = useState(false);
+
+  async function handleCopyWallUrl() {
+    try {
+      await navigator.clipboard.writeText(wallCheckinUrl);
+      setCopiedWallUrl(true);
+      window.setTimeout(() => setCopiedWallUrl(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  }
 
   const loadReport = useCallback(async () => {
     if (!session.accessToken) return;
@@ -88,6 +101,59 @@ export function AttendanceOperationsWorkspace() {
           {feedback}
         </div>
       ) : null}
+
+      {/* Printable Gym Wall QR Poster — Stick on Gym Wall for Member Self Check-In */}
+      <SurfaceCard
+        title="Gym Wall QR Poster (Stick on Wall)"
+        subtitle="Members scan this QR with their phone camera or inside the app to mark daily attendance"
+      >
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-[var(--brand-primary)]/40 bg-white p-5 text-center text-black sm:flex-row sm:text-left">
+          <img
+            src={wallQrImageUrl}
+            alt="TFC I GYM Wall Attendance QR Code"
+            className="h-44 w-44 shrink-0 rounded-xl border-2 border-black bg-white p-1"
+          />
+          <div className="space-y-2.5">
+            <div>
+              <p className="text-lg font-extrabold tracking-tight text-black">TFC I GYM</p>
+              <p className="text-xs font-bold text-neutral-700">
+                Scan this QR code to mark today&apos;s attendance
+              </p>
+              <p className="mt-1 break-all font-mono text-[10px] text-neutral-500">
+                {wallCheckinUrl}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 print:hidden sm:justify-start">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-black px-3.5 py-2 text-xs font-extrabold text-[#facc15]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print Poster</span>
+              </button>
+              <a
+                href={wallQrImageUrl}
+                download="TFC-I-GYM-Wall-QR.png"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-black/20 bg-neutral-100 px-3.5 py-2 text-xs font-bold text-black"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download QR</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => void handleCopyWallUrl()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-black/20 bg-neutral-100 px-3.5 py-2 text-xs font-bold text-black"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                <span>{copiedWallUrl ? 'Copied!' : 'Copy Link'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </SurfaceCard>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <SurfaceCard title="Total Visits (Selected Range)">

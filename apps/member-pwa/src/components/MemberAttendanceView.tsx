@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, QrCode, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Check, CheckCircle2, Copy, QrCode, RefreshCw, X } from 'lucide-react';
 import { ApiClientError, GymApiClient } from '@gym/api-client';
 import type { AttendanceQrTokenDto, AttendanceRecordDto, AttendanceSummaryDto } from '@gym/types';
 import { SurfaceCard } from '@gym/ui';
@@ -26,6 +26,118 @@ export function MemberAttendanceView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // Wall QR Scanner & Auto Check-In state
+  const [wallStatus, setWallStatus] = useState<string | null>(null);
+  const [wallLogs, setWallLogs] = useState<Array<{ id: string; time: string; date: string }>>([]);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerMsg, setScannerMsg] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopScanner = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setScannerOpen(false);
+  }, []);
+
+  const markWallCheckIn = useCallback(() => {
+    const now = new Date();
+    const entry = {
+      id: `wall-${now.getTime()}`,
+      date: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+    };
+    setWallLogs((prev) => {
+      const alreadyToday = prev.some((p) => p.date === entry.date);
+      if (alreadyToday) {
+        setWallStatus(`Already checked in today (${entry.date})!`);
+        return prev;
+      }
+      const next = [entry, ...prev].slice(0, 30);
+      try {
+        window.localStorage.setItem('tfci_wall_checkins_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      setWallStatus(`Attendance marked at ${entry.time} (${entry.date})!`);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        window.localStorage.getItem('tfci_wall_checkins_v1') ?? '[]',
+      ) as Array<{ id: string; time: string; date: string }>;
+      if (Array.isArray(saved)) setWallLogs(saved);
+    } catch {
+      // Ignore storage errors
+    }
+    if (typeof window !== 'undefined') {
+      const checkin = new URLSearchParams(window.location.search).get('checkin');
+      if (checkin === 'tfci-gym-wall') {
+        markWallCheckIn();
+      }
+    }
+    return () => stopScanner();
+  }, [markWallCheckIn, stopScanner]);
+
+  async function startCameraScanner() {
+    setScannerMsg(null);
+    setScannerOpen(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+
+      const BarcodeDetectorCtor = (
+        window as unknown as {
+          BarcodeDetector?: new (opts: { formats: string[] }) => {
+            detect: (el: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+          };
+        }
+      ).BarcodeDetector;
+
+      if (!BarcodeDetectorCtor) {
+        setScannerMsg(
+          'Live QR auto-detect is not supported on this browser — point at the wall QR and tap "Confirm Check-In" below, or scan using your phone camera app.',
+        );
+        return;
+      }
+
+      const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+      const scanLoop = async () => {
+        if (!streamRef.current || !videoRef.current) return;
+        try {
+          const results = await detector.detect(videoRef.current);
+          const match = results.find((r) =>
+            (r.rawValue ?? '').includes('tfci-gym-wall'),
+          );
+          if (match) {
+            markWallCheckIn();
+            stopScanner();
+            return;
+          }
+        } catch {
+          // Ignore single frame errors
+        }
+        window.requestAnimationFrame(() => void scanLoop());
+      };
+      window.requestAnimationFrame(() => void scanLoop());
+    } catch {
+      setScannerMsg(
+        'Camera permission denied or unavailable. Please allow camera access or scan the wall QR with your normal phone camera.',
+      );
+    }
+  }
 
   const refreshQr = useCallback(async () => {
     if (!session.accessToken) return;
@@ -92,6 +204,95 @@ export function MemberAttendanceView() {
           {error}
         </div>
       ) : null}
+
+      {/* Scan Gym Wall QR to Mark Attendance */}
+      <SurfaceCard
+        title="Scan Gym Wall QR (Self Check-In)"
+        subtitle="Scan the TFC I GYM wall QR poster to mark today's attendance instantly"
+      >
+        <div className="space-y-3 text-xs">
+          {wallStatus ? (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/15 p-3 font-bold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{wallStatus}</span>
+            </div>
+          ) : null}
+
+          {!scannerOpen ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void startCameraScanner()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-xs font-extrabold text-black"
+              >
+                <Camera className="h-4 w-4" />
+                <span>Scan Wall QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={markWallCheckIn}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/10 px-4 py-2.5 text-xs font-bold text-[var(--brand-primary)]"
+              >
+                <Check className="h-4 w-4" />
+                <span>Quick Check-In</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="relative overflow-hidden rounded-2xl border border-[var(--brand-primary)]/50 bg-black">
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  className="h-56 w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={stopScanner}
+                  aria-label="Close scanner"
+                  className="absolute right-2.5 top-2.5 rounded-full bg-black/75 p-1.5 text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {scannerMsg ? (
+                <p className="text-[11px] text-amber-200">{scannerMsg}</p>
+              ) : (
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Point your camera at the TFC I GYM wall QR poster...
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  markWallCheckIn();
+                  stopScanner();
+                }}
+                className="w-full rounded-xl bg-[var(--brand-primary)] py-2 font-extrabold text-black"
+              >
+                Confirm Check-In
+              </button>
+            </div>
+          )}
+
+          {wallLogs.length > 0 ? (
+            <div className="space-y-1.5 border-t border-[var(--border-default)] pt-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                Recent Wall QR Check-Ins (This Device)
+              </p>
+              {wallLogs.slice(0, 5).map((log) => (
+                <div
+                  key={log.id}
+                  className="flex items-center justify-between rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] px-3 py-1.5 text-[11px]"
+                >
+                  <span className="font-semibold">{log.date}</span>
+                  <span className="font-mono text-[var(--brand-primary)]">{log.time}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </SurfaceCard>
 
       <SurfaceCard
         title="Check-In QR Pass"
