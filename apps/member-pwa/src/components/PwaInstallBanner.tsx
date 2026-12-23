@@ -76,6 +76,9 @@ export function PwaInstallBanner() {
         {!isIos ? (
           <a
             href={androidApkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            download="TFC-I-GYM.apk"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-extrabold text-black transition hover:brightness-110"
           >
             <Download className="h-3.5 w-3.5" />
