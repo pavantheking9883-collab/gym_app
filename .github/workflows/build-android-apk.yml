@@ -1,0 +1,78 @@
+name: Build TFC I GYM Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/mobile-android/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Capacitor dependencies and add Android platform
+        working-directory: apps/mobile-android
+        run: |
+          npm install
+          npx cap add android
+
+      - name: Add Android notification permissions to AndroidManifest.xml
+        working-directory: apps/mobile-android/android/app/src/main
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          p = Path("AndroidManifest.xml")
+          text = p.read_text()
+          perms = (
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+              '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
+              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+          )
+          if "POST_NOTIFICATIONS" not in text:
+              text = text.replace("</manifest>", perms + "</manifest>", 1)
+              p.write_text(text)
+          EOF
+
+      - name: Sync Capacitor Android project
+        working-directory: apps/mobile-android
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: apps/mobile-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk TFC-I-GYM.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TFC-I-GYM-apk
+          path: apps/mobile-android/android/TFC-I-GYM.apk
+
+      - name: Publish latest-apk GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: TFC I GYM Android App (APK)
+          body: Direct installable Android APK for TFC I GYM with native local notifications.
+          files: apps/mobile-android/android/TFC-I-GYM.apk
