@@ -4,6 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { Bell, BellRing, Clock, Droplets, Pencil, Plus, Trash2 } from 'lucide-react';
 import { SurfaceCard } from '@gym/ui';
 import {
+  requestAppNotificationPermission,
+  sendImmediateAppNotification,
+  syncNativeDailyAlarms,
+} from '../lib/native-notifications';
+import {
   type TimedReminderItem,
   WATER_REMINDER_DEFAULT,
   ensureHeroPrefix,
@@ -12,7 +17,6 @@ import {
   loadWaterReminder,
   saveReminders,
   saveWaterReminder,
-  triggerLocalNotification,
 } from '../lib/tfci-planner-store';
 
 export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?: boolean }) {
@@ -28,8 +32,11 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
   const [draftMessage, setDraftMessage] = useState('');
 
   useEffect(() => {
-    setReminders(loadReminders());
-    setWaterCfg(loadWaterReminder());
+    const loadedReminders = loadReminders();
+    const loadedWater = loadWaterReminder();
+    setReminders(loadedReminders);
+    setWaterCfg(loadedWater);
+    void syncNativeDailyAlarms(loadedReminders, loadedWater);
     if (typeof window !== 'undefined' && 'Notification' in window) {
       setPermState(Notification.permission);
     }
@@ -49,13 +56,13 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
 
       for (const r of reminders) {
         if (r.enabled && r.time24 === key) {
-          triggerLocalNotification(`TFC I GYM · ${r.label}`, r.message);
+          void sendImmediateAppNotification(`TFC I GYM · ${r.label}`, r.message);
           setToast(ensureHeroPrefix(r.message));
         }
       }
 
       if (waterCfg.enabled && now.getMinutes() === 0 && now.getHours() % 2 === 0 && now.getHours() >= 6 && now.getHours() <= 22) {
-        triggerLocalNotification('TFC I GYM · Water Reminder', waterCfg.message);
+        void sendImmediateAppNotification('TFC I GYM · Water Reminder', waterCfg.message);
         setToast(ensureHeroPrefix(waterCfg.message));
       }
     }, 20000);
@@ -63,14 +70,14 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
   }, [reminders, waterCfg]);
 
   async function requestPermission() {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setToast('Hey Hero, browser notifications are not supported on this browser.');
-      return;
-    }
-    const res = await Notification.requestPermission();
+    const res = await requestAppNotificationPermission();
     setPermState(res);
     if (res === 'granted') {
-      triggerLocalNotification('TFC I GYM Alerts Active', 'Hey Hero, your daily alarms & reminders are now ON!');
+      await syncNativeDailyAlarms(reminders, waterCfg);
+      await sendImmediateAppNotification(
+        'TFC I GYM Alerts Active',
+        'Hey Hero, your daily alarms & reminders are now ON!',
+      );
       setToast('Hey Hero, alerts enabled! You will receive timed reminders.');
     }
   }
@@ -79,12 +86,14 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
     const next = reminders.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
     setReminders(next);
     saveReminders(next);
+    void syncNativeDailyAlarms(next, waterCfg);
   }
 
   function toggleWater() {
     const next = { ...waterCfg, enabled: !waterCfg.enabled };
     setWaterCfg(next);
     saveWaterReminder(next);
+    void syncNativeDailyAlarms(reminders, next);
   }
 
   function startEdit(item: TimedReminderItem) {
@@ -128,6 +137,7 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
     next.sort((a, b) => a.time24.localeCompare(b.time24));
     setReminders(next);
     saveReminders(next);
+    void syncNativeDailyAlarms(next, waterCfg);
     setEditingId(null);
     setDraftLabel('');
     setDraftMessage('');
@@ -138,11 +148,12 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
     const next = reminders.filter((r) => r.id !== id);
     setReminders(next);
     saveReminders(next);
+    void syncNativeDailyAlarms(next, waterCfg);
   }
 
-  function sendTestAlert() {
+  async function sendTestAlert() {
     const sample = reminders.find((r) => r.enabled)?.message ?? waterCfg.message;
-    const fired = triggerLocalNotification('TFC I GYM · Daily Reminder', sample);
+    const fired = await sendImmediateAppNotification('TFC I GYM · Daily Reminder', sample);
     setToast(fired ? `Notification sent: ${ensureHeroPrefix(sample)}` : ensureHeroPrefix(sample));
   }
 
@@ -181,7 +192,7 @@ export function DailyRemindersCard({ allowAdminEdit = false }: { allowAdminEdit?
           )}
           <button
             type="button"
-            onClick={sendTestAlert}
+            onClick={() => void sendTestAlert()}
             className="rounded-xl border border-[var(--border-default)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-primary)]"
           >
             Send Test Alert
