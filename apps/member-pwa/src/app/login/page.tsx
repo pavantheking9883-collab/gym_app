@@ -35,6 +35,7 @@ export default function UnifiedLoginPage() {
   const [gymSlug, setGymSlug] = useState(process.env.NEXT_PUBLIC_DEFAULT_GYM_SLUG ?? 'tfci-gym');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmDeviceReplace, setConfirmDeviceReplace] = useState(false);
   const [mfaPendingToken, setMfaPendingToken] = useState<string | null>(null);
   const [mfaStep, setMfaStep] = useState<'NONE' | 'MFA_ENROLLMENT_REQUIRED' | 'MFA_PENDING'>(
     'NONE',
@@ -171,8 +172,7 @@ export default function UnifiedLoginPage() {
     }
   }
 
-  async function handleStaffLogin(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitStaffLogin(forceLogoutPrevious: boolean) {
     setError(null);
     setSubmitting(true);
     try {
@@ -184,13 +184,20 @@ export default function UnifiedLoginPage() {
           gymSlug: gymSlug.trim(),
           identifier: identifier.trim(),
           password,
+          ...(forceLogoutPrevious ? { forceLogoutPrevious: true } : {}),
         }),
       });
-      setPassword('');
       const json = (await res.json()) as {
         data?: { accessToken?: string; authLevel?: string };
+        errorCode?: string;
         message?: string;
       };
+      if (res.status === 409 && json.errorCode === 'ACTIVE_SESSION_EXISTS') {
+        setConfirmDeviceReplace(true);
+        return;
+      }
+      setConfirmDeviceReplace(false);
+      setPassword('');
       if (!res.ok || !json.data?.accessToken) {
         setError(json.message ?? `Login failed (${res.status})`);
         return;
@@ -223,11 +230,17 @@ export default function UnifiedLoginPage() {
       setUseRecoveryMode(false);
       setRecoveryCode('');
     } catch {
+      setConfirmDeviceReplace(false);
       setPassword('');
       setError('Network error during login');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleStaffLogin(e: React.FormEvent) {
+    e.preventDefault();
+    void submitStaffLogin(false);
   }
 
   async function handleRetryEnrollment() {
@@ -331,45 +344,53 @@ export default function UnifiedLoginPage() {
               <p className="text-[11px] text-neutral-300">{t.loginSubtitle}</p>
             </div>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('staff');
-                  clearMfaState();
-                  setError(null);
-                }}
-                className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-bold ${
-                  mode === 'staff'
-                    ? 'bg-[var(--brand-primary)] text-black'
-                    : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
-                }`}
-              >
-                Mobile &amp; Password
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('member');
-                  clearMfaState();
-                  setError(null);
-                }}
-                className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-bold ${
-                  mode === 'member'
-                    ? 'bg-[var(--brand-primary)] text-black'
-                    : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
-                }`}
-              >
-                OTP (Later)
-              </button>
-            </div>
-
             {error ? (
               <div
                 role="alert"
                 className="rounded border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300"
               >
                 {error}
+              </div>
+            ) : null}
+
+            {confirmDeviceReplace ? (
+              <div
+                role="alertdialog"
+                aria-label="Active session on another device"
+                className="space-y-2.5 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs"
+              >
+                <p className="font-extrabold text-amber-300">
+                  Already Logged In on Another Device
+                </p>
+                <p className="leading-relaxed text-amber-100/90">
+                  This account is already active on another device. If you continue here, the
+                  previous device will be automatically logged out.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => {
+                      setConfirmDeviceReplace(false);
+                      setPassword('');
+                    }}
+                    className="rounded-lg border border-white/20 bg-black/40 py-2 font-bold text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void submitStaffLogin(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-primary)] py-2 font-extrabold text-black disabled:opacity-75"
+                  >
+                    {submitting ? (
+                      <Dumbbell className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      'OK, Continue'
+                    )}
+                  </button>
+                </div>
               </div>
             ) : null}
 

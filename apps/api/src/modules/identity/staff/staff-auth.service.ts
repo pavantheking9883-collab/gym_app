@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -15,7 +16,6 @@ import { SessionService } from '../sessions/session.service';
 
 const MFA_MANDATORY_ROLES = new Set<RoleCode>([
   'SUPER_ADMIN',
-  'GYM_OWNER',
   'GYM_ADMIN',
   'TRAINER',
   'STAFF',
@@ -30,6 +30,7 @@ export interface StaffLoginInput {
   gymSlug: string;
   identifier: string;
   password: string;
+  forceLogoutPrevious?: boolean;
 }
 
 export interface StaffLoginSessionResponse {
@@ -94,7 +95,57 @@ export class StaffAuthService {
       });
 
       if (!cred) {
-        return { ok: false as const };
+        return { ok: false as const, conflict: false as const };
+      }
+
+      const activeSessions = await tx.refreshToken.findMany({
+        where: {
+          gymId: gym.id,
+          userId: cred.userId,
+          revokedAt: null,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        select: { familyId: true },
+      });
+
+      if (activeSessions.length > 0 && !input.forceLogoutPrevious) {
+        return {
+          ok: false as const,
+          conflict: true as const,
+          activeDeviceCount: activeSessions.length,
+        };
+      }
+
+      let tokenEpoch = cred.tokenEpoch;
+      const replacedFamilyIds: string[] = [];
+
+      if (activeSessions.length > 0 && input.forceLogoutPrevious) {
+        await tx.refreshToken.updateMany({
+          where: { gymId: gym.id, userId: cred.userId, revokedAt: null },
+          data: { revokedAt: new Date(), revocationReason: 'SINGLE_DEVICE_REPLACE' },
+        });
+        const updatedUser = await tx.user.update({
+          where: { id: cred.userId },
+          data: { tokenEpoch: { increment: 1 } },
+          select: { tokenEpoch: true },
+        });
+        tokenEpoch = updatedUser.tokenEpoch;
+        for (const s of activeSessions) {
+          replacedFamilyIds.push(s.familyId);
+        }
+
+        await tx.auditLog.create({
+          data: {
+            id: generateUuidV7(),
+            gymId: gym.id,
+            actorUserId: cred.userId,
+            action: 'AUTH_PREVIOUS_DEVICE_LOGGED_OUT',
+            targetType: 'user',
+            targetId: cred.userId,
+            metadata: { replacedCount: activeSessions.length, newTokenEpoch: tokenEpoch },
+          },
+        });
       }
 
       const mfaMandatory = cred.mfaRequired || cred.roles.some((r) => MFA_MANDATORY_ROLES.has(r));
@@ -121,15 +172,37 @@ export class StaffAuthService {
         userId: cred.userId,
         roles: cred.roles,
         authLevel,
-        tokenEpoch: cred.tokenEpoch,
+        tokenEpoch,
+        replacedFamilyIds,
       };
     });
 
     if (!authOutcome.ok) {
+      if (authOutcome.conflict) {
+        throw new ConflictException({
+          errorCode: 'ACTIVE_SESSION_EXISTS',
+          message:
+            'You are already logged in on another device. Continuing here will automatically log out the previous device.',
+        });
+      }
       throw new UnauthorizedException({
         errorCode: 'INVALID_CREDENTIALS',
         message: 'Invalid credentials',
       });
+    }
+
+    if (authOutcome.replacedFamilyIds.length > 0) {
+      const redisClient = this.redis.getClient();
+      await Promise.all([
+        redisClient
+          .set(`user:token_epoch:${gym.id}:${authOutcome.userId}`, String(authOutcome.tokenEpoch), 'EX', 900)
+          .catch(() => {}),
+        ...authOutcome.replacedFamilyIds.map((familyId) =>
+          redisClient
+            .set(`session:revoked:${gym.id}:${familyId}`, '1', 'EX', 960)
+            .catch(() => {}),
+        ),
+      ]);
     }
 
     const session = await this.sessionService.issueSession({

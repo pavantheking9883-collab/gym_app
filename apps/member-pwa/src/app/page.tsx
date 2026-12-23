@@ -57,10 +57,10 @@ export default function PublicHomepage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [confirmDeviceReplace, setConfirmDeviceReplace] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleInlineLogin(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitInlineLogin(forceLogoutPrevious: boolean) {
     setLoginError(null);
     setSubmitting(true);
     try {
@@ -72,13 +72,20 @@ export default function PublicHomepage() {
           gymSlug: gymSlug.trim() || 'tfci-gym',
           identifier: identifier.trim(),
           password,
+          ...(forceLogoutPrevious ? { forceLogoutPrevious: true } : {}),
         }),
       });
-      setPassword('');
       const json = (await res.json()) as {
         data?: { accessToken?: string; authLevel?: string };
+        errorCode?: string;
         message?: string;
       };
+      if (res.status === 409 && json.errorCode === 'ACTIVE_SESSION_EXISTS') {
+        setConfirmDeviceReplace(true);
+        return;
+      }
+      setConfirmDeviceReplace(false);
+      setPassword('');
       if (!res.ok || !json.data?.accessToken) {
         setLoginError(json.message ?? `Login failed (${res.status}).`);
         return;
@@ -101,11 +108,17 @@ export default function PublicHomepage() {
       const next = await establishSession(json.data.accessToken);
       router.push(resolveWorkspaceRouteForRoles(next.roles) ?? '/app');
     } catch {
+      setConfirmDeviceReplace(false);
       setPassword('');
       setLoginError('Unable to reach server. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleInlineLogin(e: React.FormEvent) {
+    e.preventDefault();
+    void submitInlineLogin(false);
   }
 
   const programs = [
@@ -263,7 +276,48 @@ export default function PublicHomepage() {
                   </div>
                 ) : null}
 
-                <form onSubmit={(e) => void handleInlineLogin(e)} className="space-y-3 text-xs">
+                {confirmDeviceReplace ? (
+                  <div
+                    role="alertdialog"
+                    aria-label="Active session on another device"
+                    className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 text-xs"
+                  >
+                    <p className="font-extrabold text-amber-300">
+                      Already Logged In on Another Device
+                    </p>
+                    <p className="leading-relaxed text-amber-100/90">
+                      This account is currently logged in on another device. If you continue here,
+                      the previous device will be automatically logged out.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => {
+                          setConfirmDeviceReplace(false);
+                          setPassword('');
+                        }}
+                        className="rounded-xl border border-white/20 bg-black/40 py-2 font-bold text-white"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void submitInlineLogin(true)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] py-2 font-extrabold text-black disabled:opacity-75"
+                      >
+                        {submitting ? (
+                          <Dumbbell className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          'OK, Continue'
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                <form onSubmit={(e) => handleInlineLogin(e)} className="space-y-3 text-xs">
                   <div>
                     <label
                       htmlFor="home-login-identifier"

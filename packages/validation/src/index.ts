@@ -84,6 +84,7 @@ export const staffLoginSchema = z
     gymSlug: z.string().trim().min(1).max(100),
     identifier: z.string().trim().min(3).max(255),
     password: z.string().min(8).max(128),
+    forceLogoutPrevious: z.boolean().optional(),
   })
   .strict();
 
