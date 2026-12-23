@@ -161,25 +161,65 @@ export class RegistrationApprovalService {
     expiresAt: Date;
     supportEmail: string;
   }): { subject: string; text: string; html: string } {
-    const expiryIso = params.expiresAt.toISOString();
-    const subject = `Welcome to ${params.gymName} — Activate Your Account`;
+    const expiryIst = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(params.expiresAt);
+    const subject = `Hello Hero! Welcome to ${params.gymName} — Activate Your Account`;
     const text = [
-      `Hello ${params.fullName},`,
+      'Hello Hero,',
       '',
-      `Welcome to ${params.gymName}! Your registration has been approved.`,
+      `Welcome to ${params.gymName}, ${params.fullName}! Your registration has been approved.`,
+      '',
       `Assigned Login ID: ${params.loginId}`,
-      `Activate your account and set your password (HTTPS, single-use): ${params.activationUrl}`,
-      `This activation link expires at: ${expiryIso}`,
+      `Set your password & activate your account (single-use secure link):`,
+      params.activationUrl,
       '',
-      `Need help? Contact support at ${params.supportEmail}`,
+      `This link expires on: ${expiryIst} IST`,
+      '',
+      `Need help? Reply or contact us at ${params.supportEmail}`,
+      'Train strong,',
+      `${params.gymName} Team`,
     ].join('\n');
 
-    const html = `<p>Hello ${escapeHtml(params.fullName)},</p>
-<p>Welcome to <strong>${escapeHtml(params.gymName)}</strong>! Your registration has been approved.</p>
-<p><strong>Assigned Login ID:</strong> ${escapeHtml(params.loginId)}</p>
-<p><a href="${escapeHtml(params.activationUrl)}">Activate your account and set your password</a> (single-use link).</p>
-<p>This activation link expires at <strong>${escapeHtml(expiryIso)}</strong>.</p>
-<p>Need help? Contact support at ${escapeHtml(params.supportEmail)}.</p>`;
+    const html = `
+<div style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;color:#f4f4f5;">
+  <div style="max-width:520px;margin:0 auto;background:#12141a;border:1px solid #facc1540;border-radius:16px;overflow:hidden;">
+    <div style="background:#000;padding:20px 24px;border-bottom:2px solid #facc15;">
+      <p style="margin:0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#ffffff;">
+        ${escapeHtml(params.gymName)}
+      </p>
+      <p style="margin:4px 0 0;font-size:11px;color:#facc15;text-transform:uppercase;letter-spacing:1.2px;">
+        Twenty First Century Indian Gym
+      </p>
+    </div>
+    <div style="padding:24px;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#facc15;">Hello Hero,</p>
+      <p style="margin:0 0 16px;color:#e4e4e7;">
+        Welcome to <strong>${escapeHtml(params.gymName)}</strong>, ${escapeHtml(params.fullName)}!
+        Your registration has been approved and your account is ready to activate.
+      </p>
+      <div style="background:#09090b;border:1px solid #27272a;border-radius:12px;padding:14px 16px;margin:0 0 18px;">
+        <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#a1a1aa;">Assigned Login ID</p>
+        <p style="margin:4px 0 0;font-size:18px;font-weight:800;font-family:monospace;color:#facc15;">${escapeHtml(params.loginId)}</p>
+      </div>
+      <p style="margin:0 0 20px;text-align:center;">
+        <a href="${escapeHtml(params.activationUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:10px;">
+          Activate My Account &amp; Set Password
+        </a>
+      </p>
+      <p style="margin:0 0 10px;font-size:12px;color:#a1a1aa;">
+        This secure single-use link expires on <strong style="color:#f4f4f5;">${escapeHtml(expiryIst)} IST</strong>.
+      </p>
+      <p style="margin:18px 0 0;font-size:12px;color:#a1a1aa;border-top:1px solid #27272a;padding-top:14px;">
+        Need help? Contact us at <a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#facc15;">${escapeHtml(params.supportEmail)}</a>.<br />
+        Train strong,<br />
+        <strong style="color:#f4f4f5;">${escapeHtml(params.gymName)} Team</strong>
+      </p>
+    </div>
+  </div>
+</div>`.trim();
 
     return { subject, text, html };
   }
