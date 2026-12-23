@@ -175,19 +175,22 @@ export default function UnifiedLoginPage() {
   async function submitStaffLogin(forceLogoutPrevious: boolean) {
     setError(null);
     setSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
       const res = await fetch(`${apiBaseUrl}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'include',
+        signal: controller.signal,
         body: JSON.stringify({
-          gymSlug: gymSlug.trim(),
+          gymSlug: gymSlug.trim() || 'tfci-gym',
           identifier: identifier.trim(),
           password,
           ...(forceLogoutPrevious ? { forceLogoutPrevious: true } : {}),
         }),
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         data?: { accessToken?: string; authLevel?: string };
         errorCode?: string;
         message?: string;
@@ -206,7 +209,8 @@ export default function UnifiedLoginPage() {
       if (nextStep === 'FULL') {
         clearMfaState();
         const next = await establishSession(json.data.accessToken);
-        router.push(resolveWorkspaceRouteForRoles(next.roles) ?? '/app');
+        const dest = resolveWorkspaceRouteForRoles(next.roles) ?? '/app';
+        router.replace(dest);
         return;
       }
 
@@ -229,11 +233,15 @@ export default function UnifiedLoginPage() {
       setTotpCode('');
       setUseRecoveryMode(false);
       setRecoveryCode('');
-    } catch {
+    } catch (err) {
       setConfirmDeviceReplace(false);
-      setPassword('');
-      setError('Network error during login');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setError('Server is taking too long to respond. Please tap Sign In again.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Network error during login');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setSubmitting(false);
     }
   }

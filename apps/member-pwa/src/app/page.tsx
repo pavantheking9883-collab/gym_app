@@ -63,11 +63,14 @@ export default function PublicHomepage() {
   async function submitInlineLogin(forceLogoutPrevious: boolean) {
     setLoginError(null);
     setSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
       const res = await fetch(`${apiBaseUrl}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'include',
+        signal: controller.signal,
         body: JSON.stringify({
           gymSlug: gymSlug.trim() || 'tfci-gym',
           identifier: identifier.trim(),
@@ -75,7 +78,7 @@ export default function PublicHomepage() {
           ...(forceLogoutPrevious ? { forceLogoutPrevious: true } : {}),
         }),
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         data?: { accessToken?: string; authLevel?: string };
         errorCode?: string;
         message?: string;
@@ -106,12 +109,20 @@ export default function PublicHomepage() {
         return;
       }
       const next = await establishSession(json.data.accessToken);
-      router.push(resolveWorkspaceRouteForRoles(next.roles) ?? '/app');
-    } catch {
+      router.replace(resolveWorkspaceRouteForRoles(next.roles) ?? '/app');
+    } catch (err) {
       setConfirmDeviceReplace(false);
-      setPassword('');
-      setLoginError('Unable to reach server. Please check your connection and try again.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setLoginError('Server is taking too long to respond. Please tap Sign In again.');
+      } else {
+        setLoginError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach server. Please check your connection and try again.',
+        );
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setSubmitting(false);
     }
   }

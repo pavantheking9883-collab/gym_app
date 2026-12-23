@@ -69,14 +69,22 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
   const establishSession = useCallback(
     async (accessToken: string): Promise<UnifiedAuthSession> => {
-      const meRes = await fetch(`${apiBaseUrl}/api/v1/auth/rbac/me`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        credentials: 'include',
-      });
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+      let meRes: Response;
+      try {
+        meRes = await fetch(`${apiBaseUrl}/api/v1/auth/rbac/me`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          credentials: 'include',
+          signal: controller.signal,
+        });
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
 
       if (!meRes.ok) {
         if (meRes.status === 401) {
