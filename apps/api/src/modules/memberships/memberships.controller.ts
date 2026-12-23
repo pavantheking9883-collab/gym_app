@@ -27,7 +27,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { type AuthenticatedRequest, JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { MfaGuard, RequiredAuthLevel } from '../identity/guards/mfa.guard';
 import { PermissionsGuard } from '../identity/guards/permissions.guard';
-import { RequirePermissions } from '../identity/rbac/rbac.decorators';
+import { RequireAnyPermission, RequirePermissions } from '../identity/rbac/rbac.decorators';
 import { MembershipsService } from './memberships.service';
 
 @Controller('memberships')
@@ -39,6 +39,7 @@ export class MembershipsController {
   ) {}
 
   @Get('plans')
+  @RequireAnyPermission('membership:read', 'membership:read_self')
   listPlans(@Req() req: AuthenticatedRequest, @Query('includeInactive') includeInactive?: string) {
     const canManage = req.user!.roles.some(
       (role) => role === 'GYM_OWNER' || role === 'GYM_ADMIN' || role === 'STAFF',

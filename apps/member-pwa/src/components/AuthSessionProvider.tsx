@@ -116,6 +116,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         permissions: body.data.permissions,
       };
       setSession(nextSession);
+      if (typeof document !== 'undefined') {
+        document.cookie = 'tfci_has_session=1; Path=/; Max-Age=2592000; SameSite=Lax';
+      }
       return nextSession;
     },
     [apiBaseUrl, handleUnauthorized],
@@ -139,6 +142,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         });
         if (!refreshRes.ok) {
           setSession(EMPTY_SESSION);
+          if (typeof document !== 'undefined') {
+            document.cookie = 'tfci_has_session=; Path=/; Max-Age=0; SameSite=Lax';
+          }
           return null;
         }
         const json = (await refreshRes.json()) as {
@@ -168,7 +174,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       setIsRestoring(false);
       return;
     }
-    if (isPublicUnauthenticatedRoute(pathname)) {
+    const hasSessionHint =
+      typeof document !== 'undefined' && document.cookie.includes('tfci_has_session=1');
+    if (isPublicUnauthenticatedRoute(pathname) && !hasSessionHint) {
       setIsRestoring(false);
       return;
     }
@@ -176,6 +184,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   }, [pathname, restoreSession, session.accessToken]);
 
   const logout = useCallback(async () => {
+    if (typeof document !== 'undefined') {
+      document.cookie = 'tfci_has_session=; Path=/; Max-Age=0; SameSite=Lax';
+    }
     const token = session.accessToken;
     try {
       await fetch(`${apiBaseUrl}/api/v1/auth/logout`, {

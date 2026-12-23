@@ -31,7 +31,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { type AuthenticatedRequest, JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { MfaGuard, RequiredAuthLevel } from '../identity/guards/mfa.guard';
 import { PermissionsGuard } from '../identity/guards/permissions.guard';
-import { RequirePermissions } from '../identity/rbac/rbac.decorators';
+import { RequireAnyPermission, RequirePermissions } from '../identity/rbac/rbac.decorators';
 import { BillingService } from './billing.service';
 
 @Controller('billing')
@@ -41,6 +41,7 @@ export class BillingController {
   constructor(@Inject(BillingService) private readonly billingService: BillingService) {}
 
   @Get('upi-config')
+  @RequireAnyPermission('payment:read_self', 'payment:verify', 'gym:upi_config_write')
   getActiveUpiConfig(@Req() req: AuthenticatedRequest) {
     return this.billingService.getActiveUpiConfig(req.user!.gymId);
   }

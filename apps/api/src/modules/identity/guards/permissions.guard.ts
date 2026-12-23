@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import type { PermissionKey } from '@gym/types';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
-import { PERMISSIONS_KEY } from '../rbac/rbac.decorators';
+import { ANY_PERMISSIONS_KEY, PERMISSIONS_KEY } from '../rbac/rbac.decorators';
 import { RbacAuthorizationService } from '../rbac/rbac-authorization.service';
 
 @Injectable()
@@ -26,9 +26,16 @@ export class PermissionsGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    const requiredAnyPermissions = this.reflector.getAllAndOverride<PermissionKey[]>(
+      ANY_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
-    // Deny-by-default: missing or empty @RequirePermissions() metadata never grants access
-    if (!requiredPermissions || requiredPermissions.length === 0) {
+    const hasAllPolicy = Boolean(requiredPermissions && requiredPermissions.length > 0);
+    const hasAnyPolicy = Boolean(requiredAnyPermissions && requiredAnyPermissions.length > 0);
+
+    // Deny-by-default: missing or empty permission metadata never grants access
+    if (!hasAllPolicy && !hasAnyPolicy) {
       await this.rbacAuth.recordAuthorizationFailure({
         gymId: principal.gymId,
         actorUserId: principal.userId,
@@ -47,7 +54,26 @@ export class PermissionsGuard implements CanActivate {
       principal.userId,
     );
 
-    const missing = requiredPermissions.filter((perm) => !authoritative.permissions.has(perm));
+    if (hasAnyPolicy) {
+      const matchedAny = requiredAnyPermissions!.some((perm) => authoritative.permissions.has(perm));
+      if (!matchedAny) {
+        await this.rbacAuth.recordAuthorizationFailure({
+          gymId: principal.gymId,
+          actorUserId: principal.userId,
+          action: 'RBAC_PERMISSION_DENIED',
+          targetType: 'route',
+          metadata: { requiredAnyPermissions, path: req.path },
+        });
+        throw new ForbiddenException({
+          errorCode: 'INSUFFICIENT_PERMISSION',
+          message: 'Insufficient permissions',
+        });
+      }
+    }
+
+    const missing = hasAllPolicy
+      ? requiredPermissions!.filter((perm) => !authoritative.permissions.has(perm))
+      : [];
     if (missing.length > 0) {
       await this.rbacAuth.recordAuthorizationFailure({
         gymId: principal.gymId,
