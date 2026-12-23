@@ -12,6 +12,8 @@ interface CapacitorLocalNotificationsPlugin {
       id: number;
       title: string;
       body: string;
+      largeBody?: string;
+      summaryText?: string;
       schedule: {
         on?: { hour: number; minute: number };
         repeats?: boolean;
@@ -71,6 +73,8 @@ export async function sendImmediateAppNotification(title: string, body: string):
             id: Math.floor(Date.now() % 1000000) + 100,
             title,
             body: text,
+            largeBody: text,
+            summaryText: 'TFC I GYM',
             schedule: { at: new Date(Date.now() + 800), allowWhileIdle: true },
           },
         ],
@@ -120,6 +124,8 @@ export async function syncNativeDailyAlarms(
       id: number;
       title: string;
       body: string;
+      largeBody?: string;
+      summaryText?: string;
       schedule: { on: { hour: number; minute: number }; repeats: boolean; allowWhileIdle: boolean };
     }> = [];
 
@@ -130,20 +136,26 @@ export async function syncNativeDailyAlarms(
       const hour = Number(hStr);
       const minute = Number(mStr);
       if (Number.isNaN(hour) || Number.isNaN(minute)) continue;
+      const fullText = ensureHeroPrefix(r.message);
       notifications.push({
         id: nextId++,
         title: `TFC I GYM · ${r.label}`,
-        body: ensureHeroPrefix(r.message),
+        body: fullText,
+        largeBody: fullText,
+        summaryText: 'TFC I GYM',
         schedule: { on: { hour, minute }, repeats: true, allowWhileIdle: true },
       });
     }
 
     if (waterReminder.enabled) {
+      const waterText = ensureHeroPrefix(waterReminder.message);
       for (const hour of [8, 10, 12, 14, 16, 18, 20]) {
         notifications.push({
           id: 2000 + hour,
           title: 'TFC I GYM · Water Reminder',
-          body: ensureHeroPrefix(waterReminder.message),
+          body: waterText,
+          largeBody: waterText,
+          summaryText: 'TFC I GYM',
           schedule: { on: { hour, minute: 0 }, repeats: true, allowWhileIdle: true },
         });
       }
