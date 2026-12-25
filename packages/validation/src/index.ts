@@ -480,6 +480,10 @@ export const suspendRegistrationSchema = z
 export const approveRegistrationSchema = z
   .object({
     assignRole: z.enum(['MEMBER', 'TRAINER', 'STAFF', 'GYM_ADMIN']).optional(),
+    planId: z.string().uuid().optional(),
+    amountRupees: z.number().min(0).max(500000).optional(),
+    paymentMethod: z.enum(['MANUAL_UPI', 'CASH', 'OTHER_APPROVED_OFFLINE_METHODS']).optional(),
+    paymentReference: z.string().trim().min(2).max(128).optional(),
   })
   .strict();
 

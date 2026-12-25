@@ -221,28 +221,53 @@ export function MemberPaymentsView() {
       </SurfaceCard>
 
       {/* Ordinary Receipts (NO GST invoice) */}
-      <SurfaceCard title="Ordinary Payment Receipts" subtitle="GST unregistered — ordinary commercial receipts only">
+      <SurfaceCard title="Payment Receipts" subtitle="Official membership payment receipts (GST unregistered — Tax: ₹0)">
         {receipts.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)]">No receipts issued yet.</p>
         ) : (
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2.5 text-xs">
             {receipts.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-3"
               >
-                <div className="flex items-center gap-2">
-                  <Receipt className="h-4 w-4 text-[var(--brand-primary)]" />
-                  <div>
-                    <p className="font-mono font-bold">{r.receiptNumber}</p>
+                <div className="flex items-start gap-2.5">
+                  <Receipt className="mt-0.5 h-4 w-4 text-[var(--brand-primary)]" />
+                  <div className="space-y-0.5">
+                    <p className="font-mono font-bold text-[var(--text-primary)]">
+                      {r.receiptNumber}
+                    </p>
                     <p className="text-[var(--text-secondary)]">
-                      Ref: {r.paymentReference} · Tax: ₹0 (Unregistered)
+                      {r.paymentMethod === 'MANUAL_UPI'
+                        ? 'UPI'
+                        : r.paymentMethod === 'CASH'
+                          ? 'Cash'
+                          : r.paymentMethod}{' '}
+                      · Ref: {r.paymentReference} · Tax: ₹0
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Issued:{' '}
+                      {new Intl.DateTimeFormat('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(r.issuedAt))}{' '}
+                      IST
                     </p>
                   </div>
                 </div>
-                <span className="font-bold text-[var(--brand-primary)]">
-                  {formatInr(r.amountReceivedPaise)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-extrabold text-[var(--brand-primary)]">
+                    {formatInr(r.amountReceivedPaise)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="rounded-md border border-[var(--border-default)] px-2.5 py-1 text-[11px] font-semibold hover:border-[var(--brand-primary)]"
+                  >
+                    Print
+                  </button>
+                </div>
               </div>
             ))}
           </div>

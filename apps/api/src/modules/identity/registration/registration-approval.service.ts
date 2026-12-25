@@ -12,7 +12,9 @@ import { ConfigService } from '@nestjs/config';
 import type {
   AccountActivationResponseDto,
   ActivationInvitationSummaryDto,
+  OrdinaryReceiptDto,
   PaginatedRegistrationsResponseDto,
+  PaymentMethodType,
   RegistrationApproveResponseDto,
   RegistrationRequestDto,
   RegistrationSubmitResponseDto,
@@ -162,8 +164,34 @@ export class RegistrationApprovalService {
     initialPassword: string;
     loginUrl: string;
     supportEmail: string;
+    receipt?: {
+      receiptNumber: string;
+      planName: string;
+      amountRupees: string;
+      paymentMethodLabel: string;
+      paymentReference: string;
+      issuedAtIst: string;
+      validUntilIst: string;
+    } | null;
   }): { subject: string; text: string; html: string } {
-    const subject = `Hello Hero! Your ${params.gymName} Login Credentials`;
+    const subject = params.receipt
+      ? `Hello Hero! ${params.gymName} — Login Credentials & Payment Receipt (${params.receipt.receiptNumber})`
+      : `Hello Hero! Your ${params.gymName} Login Credentials`;
+    const receiptText = params.receipt
+      ? [
+          '',
+          '--- VIRTUAL MEMBERSHIP PAYMENT RECEIPT ---',
+          `Receipt No: ${params.receipt.receiptNumber}`,
+          `Plan: ${params.receipt.planName}`,
+          `Amount Paid: Rs. ${params.receipt.amountRupees}`,
+          `Method: ${params.receipt.paymentMethodLabel}`,
+          `Reference: ${params.receipt.paymentReference}`,
+          `Issued: ${params.receipt.issuedAtIst} IST`,
+          `Valid Until: ${params.receipt.validUntilIst} IST`,
+          'Tax: Rs. 0 (GST Unregistered — Ordinary Commercial Receipt)',
+          '------------------------------------------',
+        ]
+      : [];
     const text = [
       'Hello Hero,',
       '',
@@ -175,6 +203,7 @@ export class RegistrationApprovalService {
       `- Member ID: ${params.loginId}`,
       '',
       `Password: ${params.initialPassword}`,
+      ...receiptText,
       '',
       `Login now: ${params.loginUrl}`,
       '',
@@ -184,6 +213,26 @@ export class RegistrationApprovalService {
       'Train strong,',
       `${params.gymName} Team`,
     ].join('\n');
+
+    const receiptHtml = params.receipt
+      ? `
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:14px 16px;margin:0 0 20px;">
+        <p style="margin:0 0 8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.9px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
+          Membership Payment Receipt · ${escapeHtml(params.receipt.receiptNumber)}
+        </p>
+        <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#334155;">
+          <tr><td style="padding:3px 0;color:#64748b;">Plan</td><td style="padding:3px 0;text-align:right;font-weight:700;color:#0f172a;">${escapeHtml(params.receipt.planName)}</td></tr>
+          <tr><td style="padding:3px 0;color:#64748b;">Amount Paid</td><td style="padding:3px 0;text-align:right;font-weight:800;color:#15803d;font-size:14px;">₹${escapeHtml(params.receipt.amountRupees)}</td></tr>
+          <tr><td style="padding:3px 0;color:#64748b;">Payment Method</td><td style="padding:3px 0;text-align:right;font-weight:600;color:#1e293b;">${escapeHtml(params.receipt.paymentMethodLabel)}</td></tr>
+          <tr><td style="padding:3px 0;color:#64748b;">Reference</td><td style="padding:3px 0;text-align:right;font-weight:600;color:#1e293b;">${escapeHtml(params.receipt.paymentReference)}</td></tr>
+          <tr><td style="padding:3px 0;color:#64748b;">Issued On</td><td style="padding:3px 0;text-align:right;color:#1e293b;">${escapeHtml(params.receipt.issuedAtIst)} IST</td></tr>
+          <tr><td style="padding:3px 0;color:#64748b;">Valid Until</td><td style="padding:3px 0;text-align:right;font-weight:700;color:#b45309;">${escapeHtml(params.receipt.validUntilIst)} IST</td></tr>
+        </table>
+        <p style="margin:8px 0 0;font-size:10px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:6px;">
+          Ordinary commercial receipt · GST unregistered (Tax: ₹0). Always available inside App → Payments → Payment Receipts.
+        </p>
+      </div>`
+      : '';
 
     const html = `
 <div style="margin:0;padding:24px;background:#eef2f6;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0f172a;">
@@ -221,10 +270,11 @@ export class RegistrationApprovalService {
         <p style="margin:3px 0 0;font-size:15px;font-weight:700;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#1e293b;letter-spacing:0.5px;">${escapeHtml(params.loginId)}</p>
       </div>
 
-      <div style="background:#fffbeb;border:2px solid #d97706;border-radius:12px;padding:14px 16px;margin:0 0 22px;text-align:center;">
+      <div style="background:#fffbeb;border:2px solid #d97706;border-radius:12px;padding:14px 16px;margin:0 0 20px;text-align:center;">
         <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#92400e;">Password</p>
         <p style="margin:4px 0 0;font-size:21px;font-weight:800;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;letter-spacing:1.2px;color:#0f172a;">${escapeHtml(params.initialPassword)}</p>
       </div>
+      ${receiptHtml}
 
       <p style="margin:0 0 18px;text-align:center;">
         <a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#0f172a;color:#facc15;text-decoration:none;font-weight:700;font-size:14px;padding:13px 32px;border-radius:10px;letter-spacing:0.3px;">
@@ -587,6 +637,173 @@ export class RegistrationApprovalService {
         },
       });
 
+      let issuedReceipt: OrdinaryReceiptDto | null = null;
+      let receiptEmailMeta: {
+        receiptNumber: string;
+        planName: string;
+        amountRupees: string;
+        paymentMethodLabel: string;
+        paymentReference: string;
+        issuedAtIst: string;
+        validUntilIst: string;
+      } | null = null;
+
+      if (isDirectMemberActivation && tx.memberProfile) {
+        const memberId = generateUuidV7();
+        await tx.memberProfile.create({
+          data: {
+            id: memberId,
+            gymId,
+            userId,
+            memberCode: loginId,
+            fullName: reqRow.fullName,
+            status: 'ACTIVE',
+          },
+        });
+
+        const selectedPlan = tx.membershipPlan
+          ? await tx.membershipPlan.findFirst({
+              where: {
+                gymId,
+                isActive: true,
+                deletedAt: null,
+                ...(input.planId ? { id: input.planId } : {}),
+              },
+              orderBy: { pricePaise: 'asc' },
+            })
+          : null;
+
+        if (selectedPlan && tx.membershipSubscription && tx.paymentOrder && tx.receipt) {
+          const amountPaiseBigInt =
+            input.amountRupees !== undefined
+              ? BigInt(Math.round(input.amountRupees * 100))
+              : (selectedPlan.promoPricePaise ?? selectedPlan.pricePaise);
+          const paymentMethod: PaymentMethodType = input.paymentMethod ?? 'MANUAL_UPI';
+          const paymentReference =
+            input.paymentReference?.trim() || `REG-${loginId}`;
+          const startsAt = new Date();
+          const endsAtExclusive = new Date(startsAt.getTime());
+          if (selectedPlan.durationType === 'CALENDAR_MONTHS') {
+            endsAtExclusive.setUTCMonth(endsAtExclusive.getUTCMonth() + selectedPlan.durationValue);
+          } else {
+            endsAtExclusive.setUTCDate(endsAtExclusive.getUTCDate() + selectedPlan.durationValue);
+          }
+
+          const subscriptionId = generateUuidV7();
+          await tx.membershipSubscription.create({
+            data: {
+              id: subscriptionId,
+              gymId,
+              memberId,
+              planId: selectedPlan.id,
+              status: 'ACTIVE',
+              startsAt,
+              endsAtExclusive,
+              netPaidPaise: amountPaiseBigInt,
+            },
+          });
+
+          const orderId = generateUuidV7();
+          await tx.paymentOrder.create({
+            data: {
+              id: orderId,
+              gymId,
+              memberId,
+              planId: selectedPlan.id,
+              subscriptionId,
+              orderType: 'NEW_PURCHASE',
+              status: 'PAID',
+              payableAmountPaise: amountPaiseBigInt,
+              verifiedAmountPaise: amountPaiseBigInt,
+              remainingDuePaise: 0n,
+              idempotencyKey: `reg-approve:${requestId}`,
+            },
+          });
+
+          await tx.paymentTransaction.create({
+            data: {
+              id: generateUuidV7(),
+              gymId,
+              orderId,
+              provider: paymentMethod,
+              externalReference: paymentReference,
+              amountPaise: amountPaiseBigInt,
+              status: 'CAPTURED',
+              verifiedByUserId: actorUserId,
+              verifiedAt: startsAt,
+            },
+          });
+
+          const seqRows = await tx.$queryRaw<Array<{ prefix: string; last_sequence: number }>>`
+            INSERT INTO "gym_receipt_sequences" ("gym_id", "prefix", "last_sequence", "updated_at")
+            VALUES (${gymId}::uuid, 'RCPT', 1, NOW())
+            ON CONFLICT ("gym_id") DO UPDATE
+            SET "last_sequence" = "gym_receipt_sequences"."last_sequence" + 1,
+                "updated_at" = NOW()
+            RETURNING "prefix", "last_sequence"
+          `;
+          const seq = seqRows[0];
+          const receiptNumber = seq
+            ? `${seq.prefix}-${startsAt.getUTCFullYear()}-${String(seq.last_sequence).padStart(5, '0')}`
+            : `RCPT-${startsAt.getUTCFullYear()}-${loginId}`;
+
+          const receiptRow = await tx.receipt.create({
+            data: {
+              id: generateUuidV7(),
+              gymId,
+              memberId,
+              orderId,
+              receiptNumber,
+              amountReceivedPaise: amountPaiseBigInt,
+              paymentMethod,
+              paymentReference,
+              gstRegistrationStatus: 'UNREGISTERED',
+              taxPaise: 0n,
+              issuedAt: startsAt,
+            },
+          });
+
+          issuedReceipt = {
+            id: receiptRow.id,
+            receiptNumber: receiptRow.receiptNumber,
+            orderId: receiptRow.orderId,
+            memberId: receiptRow.memberId,
+            memberCode: loginId,
+            memberName: reqRow.fullName,
+            amountReceivedPaise: Number(receiptRow.amountReceivedPaise),
+            paymentMethod: receiptRow.paymentMethod as PaymentMethodType,
+            paymentReference: receiptRow.paymentReference,
+            gstRegistrationStatus: receiptRow.gstRegistrationStatus as 'UNREGISTERED' | 'REGISTERED',
+            taxPaise: Number(receiptRow.taxPaise),
+            receiptType: 'ORDINARY_RECEIPT',
+            issuedAt: receiptRow.issuedAt.toISOString(),
+          };
+
+          const istFmt = new Intl.DateTimeFormat('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            dateStyle: 'medium',
+          });
+          const methodLabel =
+            paymentMethod === 'MANUAL_UPI'
+              ? 'UPI Payment'
+              : paymentMethod === 'CASH'
+                ? 'Cash'
+                : 'Offline Payment';
+          receiptEmailMeta = {
+            receiptNumber,
+            planName: selectedPlan.nameEn,
+            amountRupees: (Number(amountPaiseBigInt) / 100).toLocaleString('en-IN', {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 2,
+            }),
+            paymentMethodLabel: methodLabel,
+            paymentReference,
+            issuedAtIst: istFmt.format(startsAt),
+            validUntilIst: istFmt.format(endsAtExclusive),
+          };
+        }
+      }
+
       const invitationId = generateUuidV7();
       const invitation = await tx.accountActivationInvitation.create({
         data: {
@@ -641,7 +858,14 @@ export class RegistrationApprovalService {
         ],
       });
 
-      return { updatedReq, invitation, gymName: gym.name, gymSlug: gym.slug };
+      return {
+        updatedReq,
+        invitation,
+        gymName: gym.name,
+        gymSlug: gym.slug,
+        issuedReceipt,
+        receiptEmailMeta,
+      };
     });
 
     const delivery = isDirectMemberActivation
@@ -655,6 +879,7 @@ export class RegistrationApprovalService {
           loginId,
           initialPassword: initialMemberPassword,
           attemptNumber: 1,
+          receipt: result.receiptEmailMeta,
         })
       : await this.deliverInvitationEmail({
           gymId,
@@ -675,6 +900,7 @@ export class RegistrationApprovalService {
         invitations: [delivery],
       }),
       invitation: this.toInvitationDto(delivery),
+      receipt: result.issuedReceipt,
     };
   }
 
@@ -688,6 +914,15 @@ export class RegistrationApprovalService {
     loginId: string;
     initialPassword: string;
     attemptNumber: number;
+    receipt?: {
+      receiptNumber: string;
+      planName: string;
+      amountRupees: string;
+      paymentMethodLabel: string;
+      paymentReference: string;
+      issuedAtIst: string;
+      validUntilIst: string;
+    } | null;
   }) {
     const supportEmail =
       this.configService.get<string>('SUPPORT_EMAIL') ??
@@ -707,6 +942,7 @@ export class RegistrationApprovalService {
       initialPassword: params.initialPassword,
       loginUrl,
       supportEmail,
+      receipt: params.receipt ?? null,
     });
 
     const sendResult = await this.emailProvider.send({

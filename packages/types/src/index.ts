@@ -478,6 +478,7 @@ export interface RegistrationSubmitResponseDto {
 export interface RegistrationApproveResponseDto {
   registration: RegistrationRequestDto;
   invitation: ActivationInvitationSummaryDto;
+  receipt?: OrdinaryReceiptDto | null;
 }
 
 export interface AccountActivationResponseDto {

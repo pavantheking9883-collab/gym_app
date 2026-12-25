@@ -453,12 +453,24 @@ export class GymApiClient {
   async approveRegistration(
     id: string,
     assignRole: 'MEMBER' | 'TRAINER' | 'STAFF' | 'GYM_ADMIN' = 'MEMBER',
+    payment?: {
+      planId?: string;
+      amountRupees?: number;
+      paymentMethod?: 'MANUAL_UPI' | 'CASH' | 'OTHER_APPROVED_OFFLINE_METHODS';
+      paymentReference?: string;
+    },
   ): Promise<RegistrationApproveResponseDto> {
     const res = await this.request<RegistrationApproveResponseDto>(
       `/api/v1/registrations/${id}/approve`,
       {
         method: 'POST',
-        body: JSON.stringify({ assignRole }),
+        body: JSON.stringify({
+          assignRole,
+          ...(payment?.planId ? { planId: payment.planId } : {}),
+          ...(payment?.amountRupees !== undefined ? { amountRupees: payment.amountRupees } : {}),
+          ...(payment?.paymentMethod ? { paymentMethod: payment.paymentMethod } : {}),
+          ...(payment?.paymentReference ? { paymentReference: payment.paymentReference } : {}),
+        }),
       },
     );
     return res.data;

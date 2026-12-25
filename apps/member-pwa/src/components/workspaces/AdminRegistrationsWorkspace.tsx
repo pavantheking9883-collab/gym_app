@@ -6,6 +6,7 @@ import { GymApiClient } from '@gym/api-client';
 import { getDictionary } from '@gym/localization';
 import type {
   Locale,
+  MembershipPlanDto,
   PermissionKey,
   RegistrationRequestDto,
   RegistrationRequestStatus,
@@ -51,6 +52,15 @@ export function AdminRegistrationsWorkspace({
   const [rejectReason, setRejectReason] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [plans, setPlans] = useState<MembershipPlanDto[]>([]);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [amountRupees, setAmountRupees] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<
+    'MANUAL_UPI' | 'CASH' | 'OTHER_APPROVED_OFFLINE_METHODS'
+  >('MANUAL_UPI');
+  const [paymentReference, setPaymentReference] = useState('');
+
   const loadList = useCallback(async () => {
     if (!accessToken) return;
     setLoading(true);
@@ -75,16 +85,57 @@ export function AdminRegistrationsWorkspace({
     void loadList();
   }, [loadList]);
 
+  useEffect(() => {
+    if (!accessToken) return;
+    void apiClient
+      .listMembershipPlans(false)
+      .then((list) => {
+        setPlans(list);
+        if (list[0]) {
+          setSelectedPlanId((prev) => prev || list[0]!.id);
+          setAmountRupees((prev) =>
+            prev || String(Math.round((list[0]!.promoPricePaise ?? list[0]!.pricePaise) / 100)),
+          );
+        }
+      })
+      .catch(() => {});
+  }, [accessToken, apiClient]);
+
+  const handleOpenApprove = (req: RegistrationRequestDto) => {
+    setRejectingId(null);
+    setApprovingId(req.id);
+    if (plans[0] && !selectedPlanId) {
+      setSelectedPlanId(plans[0].id);
+      setAmountRupees(String(Math.round((plans[0].promoPricePaise ?? plans[0].pricePaise) / 100)));
+    }
+    setPaymentReference('');
+  };
+
   const handleApprove = async (req: RegistrationRequestDto) => {
     if (busyId) return;
     setBusyId(req.id);
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiClient.approveRegistration(req.id, 'MEMBER');
-      const credSummary = `Approved & Active! Login with Mobile (${req.phone}) or Email (${req.email}) or ID (${res.invitation.loginId}). Default Password: 123456789@ (member can change in Profile).`;
+      const parsedAmount = amountRupees.trim() ? Number(amountRupees.trim()) : undefined;
+      const res = await apiClient.approveRegistration(req.id, 'MEMBER', {
+        ...(selectedPlanId ? { planId: selectedPlanId } : {}),
+        ...(parsedAmount !== undefined && Number.isFinite(parsedAmount) && parsedAmount >= 0
+          ? { amountRupees: parsedAmount }
+          : {}),
+        paymentMethod,
+        ...(paymentReference.trim().length >= 2
+          ? { paymentReference: paymentReference.trim() }
+          : {}),
+      });
+      setApprovingId(null);
+      setPaymentReference('');
+      const receiptNote = res.receipt
+        ? ` Receipt: ${res.receipt.receiptNumber} (₹${Math.round(res.receipt.amountReceivedPaise / 100)}).`
+        : '';
+      const credSummary = `Approved & Active!${receiptNote} Login with Mobile (${req.phone}) or Email (${req.email}) or ID (${res.invitation.loginId}). Default Password: 123456789@.`;
       if (res.invitation.deliveryStatus === 'SENT') {
-        setFeedback(`${credSummary} Email sent successfully.`);
+        setFeedback(`${credSummary} Email & Payment Receipt sent successfully.`);
       } else {
         setError(
           `${credSummary} Email ${res.invitation.deliveryStatus}${res.invitation.lastDeliveryError ? `: ${res.invitation.lastDeliveryError}` : ''}. Use the WhatsApp button below to share credentials instantly.`,
@@ -259,11 +310,11 @@ export function AdminRegistrationsWorkspace({
                           <button
                             type="button"
                             disabled={busyId === req.id}
-                            onClick={() => void handleApprove(req)}
+                            onClick={() => handleOpenApprove(req)}
                             className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-3 py-1.5 font-bold text-black disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>{busyId === req.id ? 'Approving...' : t.approveBtn}</span>
+                            <span>{busyId === req.id ? 'Approving...' : 'Approve & Send Receipt'}</span>
                           </button>
                           <button
                             type="button"
@@ -302,6 +353,108 @@ export function AdminRegistrationsWorkspace({
                           <span>Share Login on WhatsApp</span>
                         </a>
                       ) : null}
+                    </div>
+                  ) : null}
+
+                  {approvingId === req.id ? (
+                    <div className="mt-3 space-y-2.5 rounded-lg border border-[var(--brand-primary)]/40 bg-[var(--bg-canvas)] p-3">
+                      <p className="font-bold text-[var(--brand-primary)]">
+                        Confirm Payment &amp; Issue Virtual Receipt
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                            Membership Plan
+                          </span>
+                          <select
+                            value={selectedPlanId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              setSelectedPlanId(nextId);
+                              const p = plans.find((x) => x.id === nextId);
+                              if (p) {
+                                setAmountRupees(
+                                  String(Math.round((p.promoPricePaise ?? p.pricePaise) / 100)),
+                                );
+                              }
+                            }}
+                            className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                          >
+                            {plans.length === 0 ? (
+                              <option value="">No active plans (credentials only)</option>
+                            ) : (
+                              plans.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.nameEn} — ₹{Math.round((p.promoPricePaise ?? p.pricePaise) / 100)}
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                            Amount Paid (₹)
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={amountRupees}
+                            onChange={(e) => setAmountRupees(e.target.value)}
+                            placeholder="e.g. 1500"
+                            className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                            Payment Method
+                          </span>
+                          <select
+                            value={paymentMethod}
+                            onChange={(e) =>
+                              setPaymentMethod(
+                                e.target.value as
+                                  | 'MANUAL_UPI'
+                                  | 'CASH'
+                                  | 'OTHER_APPROVED_OFFLINE_METHODS',
+                              )
+                            }
+                            className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                          >
+                            <option value="MANUAL_UPI">UPI</option>
+                            <option value="CASH">Cash</option>
+                            <option value="OTHER_APPROVED_OFFLINE_METHODS">Other Offline</option>
+                          </select>
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                            Reference / UTR (optional)
+                          </span>
+                          <input
+                            value={paymentReference}
+                            onChange={(e) => setPaymentReference(e.target.value)}
+                            placeholder="e.g. UPI Ref / Cash"
+                            className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() => void handleApprove(req)}
+                          className="rounded-[var(--radius-md)] bg-[var(--brand-primary)] px-3 py-1.5 font-bold text-black disabled:opacity-60"
+                        >
+                          {busyId === req.id ? 'Approving...' : 'Confirm Approve & Email Receipt'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setApprovingId(null)}
+                          className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-1.5"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </div>
                   ) : null}
 
